@@ -154,7 +154,7 @@ export async function findScopeLock(by: { mondayItemId?: string | null; refNo?: 
   const client = db();
   if (!client) return null;
   try {
-    let query = client.from("scope_locks").select("id, ref_no, email, company, tier, stage, monday_item_id, amount_usd, delivered_at").limit(1);
+    let query = client.from("scope_locks").select("id, ref_no, email, company, tier, stage, monday_item_id, amount_usd, delivered_at, warranty_ends_at").limit(1);
     if (by.mondayItemId) query = query.eq("monday_item_id", by.mondayItemId);
     else if (by.refNo) query = query.eq("ref_no", by.refNo);
     else return null;
@@ -490,6 +490,7 @@ export type CustomerBundle = {
     signature_name: string | null;
     deposit_paid_at: string | null;
     delivered_at: string | null;
+    warranty_ends_at: string | null;
     amount_usd: number | null;
     monthly_tools_usd: number | null;
   } | null;
@@ -510,7 +511,7 @@ export async function getCustomerBundle(refNo: string): Promise<CustomerBundle> 
       .select(
         // stage and monday_item_id are here so the portal can still render when
         // Monday is unreachable: see the fallback in /api/portal.
-        "id, ref_no, company, contact, tier, stage, monday_item_id, email, created_at, signed_at, signature_name, deposit_paid_at, delivered_at, amount_usd, monthly_tools_usd",
+        "id, ref_no, company, contact, tier, stage, monday_item_id, email, created_at, signed_at, signature_name, deposit_paid_at, delivered_at, warranty_ends_at, amount_usd, monthly_tools_usd",
       )
       .eq("ref_no", refNo)
       .maybeSingle();

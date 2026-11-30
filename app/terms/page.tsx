@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactDetails, LegalPage, LegalSection } from "@/components/LegalPage";
 import { COMPANY, DIVISION_OF, LEGAL_UPDATED } from "@/lib/company";
+import { BUSINESS_HOURS, PLANS, PLAN_MIN_MONTHS, usd } from "@/lib/pricing";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -81,11 +82,12 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="7. Optional monthly plan">
+      <LegalSection title="7. Optional support add-on">
         <p>
-          You can opt in to an ongoing support plan, billed monthly through Stripe from the date shown at checkout.
+          When you sign for a build you can opt in to an ongoing support plan, billed monthly through Stripe from the date shown at checkout.
           The plan continues month to month until you cancel. To cancel, email {email}; cancellation stops charges
-          from your next billing date. Third-party tools are not part of this plan; see section 8.
+          from your next billing date. Third-party tools are not part of this plan; see section 8. It is separate from the Managed Systems plans in
+          section 11.
         </p>
       </LegalSection>
 
@@ -93,7 +95,8 @@ export default function TermsPage() {
         <p>
           You’re responsible for the cost of the third-party tools, platforms, APIs, and subscriptions needed to run
           and maintain your system, such as CRM or workspace subscriptions, hosting, domains, payment processing fees,
-          and API usage. We list these, with estimated costs, before your build starts.
+          and API usage. We list these, with estimated costs, before your build starts. Hosting on
+          our standard setup is included while you’re on a Managed Systems plan.
         </p>
       </LegalSection>
 
@@ -133,32 +136,92 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Your data.</strong> We use the access and any data we see only to carry out the review, and keep
-            them confidential as set out in section 12.
+            them confidential as set out in section 13.
           </li>
         </ul>
       </LegalSection>
 
-      <LegalSection title="11. Ownership">
+      <LegalSection title="11. Managed Systems plans">
+        <p>
+          A Managed Systems plan is a monthly service for one system we’ve built or reviewed. You choose it in your
+          portal after delivery, and these Terms apply when you accept them there.
+        </p>
+        <ul>
+          <li>
+            <strong>What’s included.</strong> Hosting on our standard setup, security updates, backups, a monthly
+            security check, keeping the system working when the AI models and APIs it uses change, and a set number of
+            improvements each calendar month:{" "}
+            {Object.values(PLANS)
+              .map(p => `${p.improvementsPerMonth} on ${p.name} (${usd(p.monthlyUsd)} a month)`)
+              .join(", ")}
+            . Managed Plus also includes a quarterly roadmap. If your system can’t run on our standard setup, we agree
+            with you in writing how it will be hosted before the plan starts.
+          </li>
+          <li>
+            <strong>Improvements.</strong> An improvement is one small, self-contained change to the system. If a
+            request is bigger than that, we tell you before we start and quote a fixed price. Unused improvements
+            don’t carry over.
+          </li>
+          <li>
+            <strong>Reply times.</strong>{" "}
+            {Object.values(PLANS)
+              .map(p => `${p.name}: ${p.responseLabel.charAt(0).toLowerCase()}${p.responseLabel.slice(1)}`)
+              .join(". ")}
+            . These are targets for our first reply, not for a fix. They count business hours only (
+            {BUSINESS_HOURS.label}), starting when you send a request in the portal or we open one for you. Email
+            doesn’t start the clock. There’s no cover outside business hours.
+          </li>
+          <li>
+            <strong>What’s not included.</strong> New systems or major features, other companies’ tools and usage
+            charges (which you pay at cost), your own devices and accounts, and problems caused by changes that
+            we didn’t make.
+          </li>
+          <li>
+            <strong>Price and term.</strong> The plan is charged when it starts and every month after that. It has a{" "}
+            {PLAN_MIN_MONTHS}-month minimum, then continues month to month until you cancel. Once the minimum term is
+            over, you can cancel in your portal, or by emailing {email}. It ends at the end of the month you’ve paid
+            for. We won’t change your price during the minimum term. After that, we give you at least 30 days’
+            notice by email. If a payment fails and isn’t fixed, we may pause the plan after emailing you.
+          </li>
+          <li>
+            <strong>Security.</strong> The plan lowers your risk but can’t remove it. It isn’t round-the-clock
+            monitoring, a penetration test or a certification, and it doesn’t make you compliant with any law or
+            standard. If we learn that someone has accessed your data on a system we run without permission, we tell
+            you promptly.
+          </li>
+          <li>
+            <strong>Your data.</strong> It stays yours. We use it only to provide the plan, and keep it confidential as
+            set out in section 13. If the law requires you to have a data protection agreement with us, we both need to
+            sign one before the plan starts.
+          </li>
+          <li>
+            <strong>When it ends.</strong> Ask within 30 days and we’ll hand over your system and its data so you can
+            host them elsewhere. After that we may delete our copies.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="12. Ownership">
         <p>
           All custom configurations, automations, dashboards, and documentation we build for you become your property
           on final payment. We keep the rights to our reusable internal frameworks and methodologies.
         </p>
       </LegalSection>
 
-      <LegalSection title="12. Confidentiality">
+      <LegalSection title="13. Confidentiality">
         <p>
           Both parties keep project details, business information, and proprietary data confidential and won’t
           disclose them to third parties without prior written consent.
         </p>
       </LegalSection>
 
-      <LegalSection title="13. Cancellations and refunds">
+      <LegalSection title="14. Cancellations and refunds">
         <p>
           Cancellations and refunds are covered by our <Link href="/refund-policy">Refund Policy</Link>.
         </p>
       </LegalSection>
 
-      <LegalSection title="14. Acceptable use">
+      <LegalSection title="15. Acceptable use">
         <p>
           Don’t misuse the website. That includes attempting unauthorized access, disrupting or overloading the
           service, scraping it at scale, or submitting information that isn’t yours or that you don’t have the right
@@ -166,28 +229,28 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="15. Disclaimers">
+      <LegalSection title="16. Disclaimers">
         <p>
           Except as expressly stated in a signed agreement, the website and free tools are provided “as is” and “as
           available”, without warranties of any kind, to the fullest extent permitted by law.
         </p>
       </LegalSection>
 
-      <LegalSection title="16. Limitation of liability">
+      <LegalSection title="17. Limitation of liability">
         <p>
           To the fullest extent permitted by law, our total liability is limited to the fees paid under the applicable
           agreement. We aren’t liable for indirect, consequential, or incidental losses.
         </p>
       </LegalSection>
 
-      <LegalSection title="17. Force majeure">
+      <LegalSection title="18. Force majeure">
         <p>
           Neither party is liable for delays caused by circumstances beyond its reasonable control, including natural
           disasters, government actions, or infrastructure failures.
         </p>
       </LegalSection>
 
-      <LegalSection title="18. Governing law">
+      <LegalSection title="19. Governing law">
         <p>
           These Terms and any agreement with us are governed by the laws of the State of Texas and applicable U.S.
           federal law, without regard to conflict-of-law rules. Disputes will be heard in the state and federal courts
@@ -195,14 +258,14 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="19. Changes to these terms">
+      <LegalSection title="20. Changes to these terms">
         <p>
           We may update these Terms from time to time. The date at the top shows the current version. Changes don’t
           alter agreements you’ve already signed.
         </p>
       </LegalSection>
 
-      <LegalSection title="20. Contact">
+      <LegalSection title="21. Contact">
         <p>Questions about these Terms? Email {email}.</p>
         <ContactDetails />
       </LegalSection>

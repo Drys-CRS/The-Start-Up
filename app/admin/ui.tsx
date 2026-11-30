@@ -2,7 +2,7 @@ import Link from "next/link";
 import { isDepositPaid, isReviewPaid } from "@/lib/status";
 
 // Shared presentation pieces for the admin portal. Plain server components: the
-// portal is read-only, so none of this needs client-side JavaScript.
+// forms are separate client components, so none of this needs client-side JavaScript.
 
 export function Card({ label, value, hint, tone = "default" }: {
   label: string;

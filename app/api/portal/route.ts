@@ -3,8 +3,12 @@ import { getScopeStatus } from "@/lib/monday";
 import { getCustomerBundle, listDealsForEmail } from "@/lib/db";
 import { REVIEW_STAGES, STAGE_ORDER, isDelivered, isDepositPaid, isSignable, paymentDue, stageMeta } from "@/lib/status";
 import { dealKind, payUrl, signUrl, tierName } from "@/lib/links";
-import { canCancel, hasPaymentProblem, isLive, planName, plansForDeal, type PlanRow } from "@/lib/managed-plans";
+import { canCancel, hasPaymentProblem, isLive, isPlanKey, planName, plansForDeal, type PlanRow } from "@/lib/managed-plans";
 import { BUSINESS_HOURS, PLANS, PLANS_ON_SALE, PLAN_MIN_MONTHS } from "@/lib/pricing";
+import {
+  PLAN_REQUEST_TYPES, REQUEST_STATUSES, REQUEST_TYPES, checksForPlan, dueLabel, improvementsIncluded,
+  improvementsUsed, requestRef, requestsForDeal,
+} from "@/lib/support";
 import { rateLimit } from "@/lib/rate-limit";
 import { PORTAL_COOKIE, readSession } from "@/lib/portal-auth";
 
@@ -104,8 +108,50 @@ export async function POST(req: NextRequest) {
   // Only with a live stage from Monday, which is what checkout will check.
   const offerPlans = PLANS_ON_SALE && plansRead && !plan && !!record && isDelivered(stage);
 
+  // Support, for a client on a plan or under warranty. Without it the portal
+  // falls back to the general request form, which still reaches us.
+  let support: Record<string, unknown> | null = null;
+  const underWarranty = !!deal?.warranty_ends_at && Date.parse(deal.warranty_ends_at) > Date.now();
+  if (deal && plansRead && (plan || underWarranty)) {
+    try {
+      const [requests, checks, used] = await Promise.all([
+        requestsForDeal(deal.id),
+        plan ? checksForPlan(plan.id) : Promise.resolve([]),
+        plan ? improvementsUsed(plan.id) : Promise.resolve(0),
+      ]);
+      support = {
+        mode: plan ? "plan" : "warranty",
+        warrantyEndsAt: deal.warranty_ends_at,
+        types: (plan ? PLAN_REQUEST_TYPES : (["defect"] as const)).map(value => ({ value, label: REQUEST_TYPES[value] })),
+        responseLabel: plan && isPlanKey(plan.tier) ? PLANS[plan.tier].responseLabel : "We reply by email",
+        businessHours: BUSINESS_HOURS.label,
+        improvements: plan ? { used, included: improvementsIncluded(plan) } : null,
+        requests: requests.map(r => ({
+          number: requestRef(r),
+          subject: r.subject,
+          type: REQUEST_TYPES[r.type],
+          status: REQUEST_STATUSES[r.status],
+          createdAt: r.created_at,
+          replyBy: r.response_due_at && !r.first_response_at ? dueLabel(r.response_due_at) : null,
+          respondedAt: r.first_response_at,
+        })),
+        // Finished months only, and never our notes.
+        checks: checks
+          .filter(c => c.completed_at)
+          .map(c => ({
+            period: c.period,
+            completedAt: c.completed_at,
+            items: c.items.map(i => ({ label: i.label, done: i.done })),
+          })),
+      };
+    } catch (e) {
+      console.error("[portal] could not read support:", e);
+    }
+  }
+
   return NextResponse.json({
     ok: true,
+    support,
     plan: plan && {
       name: planName(plan.tier),
       amountCents: plan.amount_cents,

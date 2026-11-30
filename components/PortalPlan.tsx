@@ -147,8 +147,8 @@ export default function PortalPlan({ refNo, plan, offers, card, sectionTitle }: 
       </div>
 
       <p style={{ ...text, fontSize: 12 }}>
-        Reply times count business hours only: {offers.businessHours}. Tools you pay other companies for are billed at
-        cost.
+        Reply times count business hours only: {offers.businessHours}. Other companies&apos; tools, such as
+        paid APIs, aren&apos;t included. You pay for those at cost.
       </p>
 
       <label style={{ display: "flex", gap: 10, alignItems: "flex-start", margin: "1rem 0", cursor: "pointer" }}>

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { PLAN_FIELDS, type PlanRow } from "./managed-plans";
+import { PLAN_FIELDS, isLive, type PlanRow } from "./managed-plans";
 
 // Read queries behind the admin portal. Separate from lib/db.ts (which is the
 // write-through path used by the funnel) because these run at request time inside
@@ -194,6 +194,114 @@ export async function listPlans(limit = 500): Promise<PlanListRow[]> {
     refNo: scope_locks?.ref_no || null,
     company: scope_locks?.company || null,
   }));
+}
+
+// ── The 30-day test ─────────────────────────────────────────────────────────
+
+export type Scoreboard = {
+  days: number;
+  existingOnPlan: number;
+  deliveredBuilds: number;
+  reviewsSold: number;
+  reviewsConverted: number;
+  planMinutes: number;
+  clients: {
+    planId: string; refNo: string | null; company: string; tier: string;
+    amountCents: number; minutes: number; days: number;
+  }[];
+  reviews: {
+    dealId: string; refNo: string | null; company: string;
+    amountCents: number; minutes: number; converted: boolean;
+  }[];
+};
+
+const DAY_MS = 86_400_000;
+
+/** The test's numbers since `from` (yyyy-mm-dd). */
+export async function getScoreboard(from: string): Promise<Scoreboard> {
+  // Midnight in US Central, give or take the hour that daylight saving moves it.
+  const start = Date.parse(`${from}T06:00:00Z`);
+  const startIso = new Date(start).toISOString();
+
+  const [plans, planPaid, reviewPaid, planTime, deliveredBuilds] = await Promise.all([
+    listPlans(),
+    client().from("payments").select("managed_plan_id").eq("kind", "plan").limit(5000),
+    client()
+      .from("payments")
+      .select("scope_lock_id, amount_cents, scope_locks(ref_no, company, email)")
+      .eq("kind", "full")
+      .gte("created_at", startIso)
+      .limit(1000),
+    client().from("time_entries").select("managed_plan_id, minutes").gte("work_date", from).limit(5000),
+    countRows("scope_locks", q => q.eq("kind", "build").not("delivered_at", "is", null)),
+  ]);
+  if (planPaid.error) throw planPaid.error;
+  if (reviewPaid.error) throw reviewPaid.error;
+  if (planTime.error) throw planTime.error;
+
+  const paidIds = new Set(((planPaid.data || []) as any[]).map(p => p.managed_plan_id));
+  const paid = plans.filter(p => paidIds.has(p.id));
+  const began = (p: PlanRow) => Date.parse(p.started_at || p.created_at);
+
+  const minutesByPlan = new Map<string, number>();
+  for (const t of (planTime.data || []) as any[]) {
+    if (t.managed_plan_id) minutesByPlan.set(t.managed_plan_id, (minutesByPlan.get(t.managed_plan_id) || 0) + t.minutes);
+  }
+
+  const now = Date.now();
+  const clients = paid
+    // A plan that stopped before the test began says nothing about it.
+    .filter(p => isLive(p) || (p.canceled_at ? Date.parse(p.canceled_at) >= start : false))
+    .map(p => {
+      const end = !isLive(p) && p.canceled_at ? Date.parse(p.canceled_at) : now;
+      return {
+        planId: p.id,
+        refNo: p.refNo,
+        company: p.company || p.email,
+        tier: p.tier,
+        amountCents: p.amount_cents,
+        minutes: minutesByPlan.get(p.id) || 0,
+        days: Math.max(1, Math.round((end - Math.max(start, began(p))) / DAY_MS)),
+      };
+    });
+
+  // One row per review, even if a deal was somehow paid for twice.
+  const sold = new Map<string, any>();
+  for (const r of (reviewPaid.data || []) as any[]) if (r.scope_lock_id) sold.set(r.scope_lock_id, r);
+
+  const minutesByReview = new Map<string, number>();
+  if (sold.size) {
+    const { data, error } = await client()
+      .from("time_entries")
+      .select("scope_lock_id, minutes")
+      .eq("category", "review")
+      .in("scope_lock_id", [...sold.keys()])
+      .limit(5000);
+    if (error) throw error;
+    for (const t of (data || []) as any[]) {
+      minutesByReview.set(t.scope_lock_id, (minutesByReview.get(t.scope_lock_id) || 0) + t.minutes);
+    }
+  }
+
+  const reviews = [...sold.entries()].map(([dealId, r]) => ({
+    dealId,
+    refNo: r.scope_locks?.ref_no || null,
+    company: r.scope_locks?.company || r.scope_locks?.email || "Unknown",
+    amountCents: r.amount_cents || 0,
+    minutes: minutesByReview.get(dealId) || 0,
+    converted: paid.some(p => p.scope_lock_id === dealId),
+  }));
+
+  return {
+    days: Math.max(1, Math.ceil((now - start) / DAY_MS)),
+    existingOnPlan: new Set(paid.filter(p => p.source === "existing" && began(p) >= start).map(p => p.scope_lock_id)).size,
+    deliveredBuilds,
+    reviewsSold: reviews.length,
+    reviewsConverted: reviews.filter(r => r.converted).length,
+    planMinutes: clients.reduce((sum, c) => sum + c.minutes, 0),
+    clients,
+    reviews,
+  };
 }
 
 export type EmailRow = {

@@ -5,6 +5,7 @@ import { statusUrl, tierKey } from "./links";
 import { SITE_URL } from "./site";
 import { COMPANY, DIVISION_OF } from "./company";
 import { findScopeLock, logEmail } from "./db";
+import { REQUEST_TYPES, dueLabel, requestRef, type SupportRequest } from "./support";
 
 // Resend is optional: if RESEND_API_KEY is unset (local/dev), every send is a
 // silent no-op so email is never a hard dependency of the sign/payment path.
@@ -435,11 +436,77 @@ export function planStartedHtml(opts: PlanStarted): string {
     heading(`Your ${opts.planName} plan has started`) +
     paragraph(`Your card is charged ${usd(opts.amountCents / 100)} every month until you cancel. Stripe emails you a receipt each time.`) +
     (until ? paragraph(`Your minimum term ends on ${until}. From then on you can cancel anytime in your portal.`) : "") +
-    paragraph("Use your portal to see your plan or update your card.") +
+    paragraph("Use your portal to ask for support or a change, see your monthly security checks, or update your card.") +
     button("Open my portal", statusUrl(opts.ref)) +
-    `<p style="margin:18px 0 0;font-size:12px;line-height:1.6;color:${LIGHT};">Our hours: ${escapeHtml(BUSINESS_HOURS.label)}.</p>`;
+    `<p style="margin:18px 0 0;font-size:12px;line-height:1.6;color:${LIGHT};">Reply times start when you send a request in the portal, and count business hours only: ${escapeHtml(BUSINESS_HOURS.label)}.</p>`;
 
   return shell(body);
+}
+
+// ── Support requests ─────────────────────────────────────────────────────────
+
+type SupportReceived = { ref: string; request: Pick<SupportRequest, "number" | "subject" | "response_due_at"> };
+
+/** Confirms a request, with the time we will reply by. */
+export async function sendSupportReceived(opts: SupportReceived & { to: string }): Promise<boolean> {
+  return send({
+    to: opts.to,
+    // The same reference our replies use, so it all stays easy to find.
+    subject: `${requestRef(opts.request)}: ${opts.request.subject} (${opts.ref})`,
+    html: supportReceivedHtml(opts),
+    replyTo: COMPANY.supportEmail,
+    template: "support_received",
+    ref: opts.ref,
+  });
+}
+
+export function supportReceivedHtml({ ref, request }: SupportReceived): string {
+  const body =
+    eyebrow("Request received") +
+    heading(`We have your request, ${requestRef(request)}`) +
+    paragraph(request.subject) +
+    paragraph(
+      request.response_due_at
+        ? `We will reply by ${dueLabel(request.response_due_at)}.`
+        : "We will look into it and reply by email.",
+    ) +
+    button("Open my portal", statusUrl(ref)) +
+    `<p style="margin:18px 0 0;font-size:12px;line-height:1.6;color:${LIGHT};">Please don't send passwords or keys by email.</p>`;
+
+  return shell(body);
+}
+
+/** Tells the team about a new request, or one that needs a reply soon. */
+export async function sendSupportAlert(opts: {
+  kind: "new" | "due";
+  ref: string;
+  company: string;
+  request: SupportRequest;
+}): Promise<boolean> {
+  const { request, company, ref } = opts;
+  const due = request.response_due_at ? dueLabel(request.response_due_at) : "";
+  const who = company || request.requester_email;
+  const late = !!request.response_due_at && Date.parse(request.response_due_at) < Date.now();
+  const chase = late ? "Reply overdue" : "Reply due soon";
+
+  return sendTeamAlert({
+    subject:
+      opts.kind === "due"
+        ? `${chase}: ${requestRef(request)}, ${who}`
+        : `New request ${requestRef(request)}: ${who}${due ? ` (reply by ${due})` : ""}`,
+    heading: opts.kind === "due" ? `${chase}, and nobody has answered` : "A client sent a support request",
+    ref,
+    rows: [
+      ["Reply by", due || "No target (warranty)"],
+      ["Client", company],
+      ["Email", request.requester_email],
+      ["Type", REQUEST_TYPES[request.type]],
+      ["Title", request.subject],
+      ["Details", request.body.slice(0, 600)],
+      ["Reference", ref],
+    ],
+    link: { label: "Open the request", url: `${SITE_URL}/admin/support/${request.id}` },
+  });
 }
 
 // ── Customer: automated follow-ups ───────────────────────────────────────────

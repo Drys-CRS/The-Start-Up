@@ -7,6 +7,8 @@ import { SCOPE_BOARD_ID } from "@/lib/monday";
 import { isLive, planName, plansForDeal } from "@/lib/managed-plans";
 import { PLANS_ON_SALE } from "@/lib/pricing";
 import { isDelivered } from "@/lib/status";
+import { REQUEST_STATUSES, TIME_CATEGORIES, businessToday, hoursLabel, requestRef, requestsForDeal, timeForDeal } from "@/lib/support";
+import { TimeForm } from "../../support/forms";
 import {
   Empty, NotConfigured, Pill, Section, Table, Td,
   day, money, stageTone, statusTone, usd, when,
@@ -42,7 +44,11 @@ export default async function AdminDeal({ params }: { params: { ref: string } })
   if (!detail) notFound();
 
   const { deal, timeline, emails, payments } = detail;
-  const plans = await plansForDeal(deal.id);
+  const [plans, requests, time] = await Promise.all([
+    plansForDeal(deal.id),
+    requestsForDeal(deal.id),
+    timeForDeal(deal.id),
+  ]);
   const livePlan = plans.find(isLive);
   const isReview = deal.kind === "review";
   const paidCents = payments.reduce((sum, p) => sum + (p.amount_cents || 0), 0);
@@ -85,7 +91,11 @@ export default async function AdminDeal({ params }: { params: { ref: string } })
           <Table head={["Plan", "Charged", "Status", "Started", "Paid up to", "Minimum term ends"]}>
             {plans.map(p => (
               <tr key={p.id}>
-                <Td className="font-medium text-slate-900 dark:text-white">{planName(p.tier)}</Td>
+                <Td>
+                  <Link href={`/admin/plans/${p.id}`} className="font-medium text-teal-600 hover:underline dark:text-teal-400">
+                    {planName(p.tier)}
+                  </Link>
+                </Td>
                 <Td>{money(p.amount_cents, p.currency)} a month</Td>
                 <Td><Pill tone={p.status === "active" ? "good" : isLive(p) ? "warn" : "info"}>{p.cancel_at_period_end ? "ending" : p.status}</Pill></Td>
                 <Td>{day(p.started_at)}</Td>
@@ -96,6 +106,45 @@ export default async function AdminDeal({ params }: { params: { ref: string } })
           </Table>
         </Section>
       ) : null}
+
+      {requests.length ? (
+        <Section title="Support requests">
+          <Table head={["Request", "Status", "Opened"]}>
+            {requests.map(r => (
+              <tr key={r.id}>
+                <Td>
+                  <Link href={`/admin/support/${r.id}`} className="font-medium text-teal-600 hover:underline dark:text-teal-400">
+                    {requestRef(r)}
+                  </Link>{" "}
+                  {r.subject}
+                </Td>
+                <Td><Pill>{REQUEST_STATUSES[r.status]}</Pill></Td>
+                <Td>{day(r.created_at)}</Td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
+      ) : null}
+
+      <Section title={`Time: ${hoursLabel(time.reduce((sum, t) => sum + t.minutes, 0))}`}>
+        <TimeForm
+          refNo={deal.ref_no}
+          categories={Object.entries(TIME_CATEGORIES).map(([value, label]) => ({ value, label }))}
+          defaultCategory={livePlan ? "support" : isReview ? "review" : "build"}
+          today={businessToday()}
+        />
+        {time.length ? (
+          <ul className="mt-3 space-y-1 text-sm text-slate-600 dark:text-slate-300">
+            {time.slice(0, 20).map(t => (
+              <li key={t.id}>
+                {t.work_date}: {hoursLabel(t.minutes)}, {TIME_CATEGORIES[t.category]}
+                {t.managed_plan_id ? " (plan)" : ""}
+                {t.note ? `. ${t.note}` : ""}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Section>
 
       <Section title="Their answers">
         <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">

@@ -126,8 +126,8 @@ export const PLANS: Record<PlanKey, Plan> = {
   },
 };
 
-/** Plans cannot be bought until the support side that delivers them is live. */
-export const PLANS_ON_SALE = false;
+/** Set to false to stop selling new plans. Existing ones keep running. */
+export const PLANS_ON_SALE: boolean = true;
 
 /** Minimum term, then month to month. */
 export const PLAN_MIN_MONTHS = 3;

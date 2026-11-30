@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactDetails, LegalPage, LegalSection } from "@/components/LegalPage";
 import { COMPANY, DIVISION_OF, LEGAL_UPDATED } from "@/lib/company";
+import { PLAN_MIN_MONTHS } from "@/lib/pricing";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -49,9 +50,17 @@ export default function RefundPolicyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="Monthly plan">
+      <LegalSection title="Managed Systems plans">
         <p>
-          You can cancel the optional monthly plan at any time by emailing {email}. Cancellation stops charges from
+          Plans have a {PLAN_MIN_MONTHS}-month minimum. After that you can cancel anytime in your portal, or by emailing{" "}
+          {email}, and the plan ends at the end of the month you’ve paid for. Monthly charges already billed aren’t
+          refunded.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Support add-on">
+        <p>
+          You can cancel the optional support add-on at any time by emailing {email}. Cancellation stops charges from
           your next billing date; monthly charges already billed aren’t refunded.
         </p>
       </LegalSection>

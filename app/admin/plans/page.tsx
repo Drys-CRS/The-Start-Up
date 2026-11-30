@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { hasPaymentProblem, isEarning, isLive, isPlanKey, planName } from "@/lib/managed-plans";
 import { listPlans, portalConfigured } from "@/lib/portal";
 import { PLANS, PLANS_ON_SALE } from "@/lib/pricing";
@@ -41,7 +42,9 @@ export default async function AdminPlans() {
               return (
                 <tr key={p.id}>
                   <Td>
-                    <span className="block font-medium text-slate-900 dark:text-white">{p.company || p.email}</span>
+                    <Link href={`/admin/plans/${p.id}`} className="block font-medium text-slate-900 hover:underline dark:text-white">
+                      {p.company || p.email}
+                    </Link>
                     {p.refNo ? <DealLink refNo={p.refNo} /> : null}
                   </Td>
                   <Td>{planName(p.tier)}</Td>

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle, Circle, Loader2, LogOut, Mail, PenLine, Send } from "lucide-react";
+import PortalSupport, { type PortalSupportData } from "@/components/PortalSupport";
 import PortalPlan, { type PortalPlanData, type PortalPlanOffers } from "@/components/PortalPlan";
 
 const TEAL = "#14b8a6";
@@ -15,6 +16,7 @@ type Milestones = {
 type Portal = {
   plan: PortalPlanData | null;
   planOffers: PortalPlanOffers | null;
+  support: PortalSupportData | null;
   signedInAs: string;
   projects: { ref: string; company: string; stage: string }[];
   ref: string;
@@ -404,8 +406,21 @@ export default function CustomerPortal() {
           )}
         </div>
 
-        {/* Requests */}
-        <div style={{ ...card, marginTop: "1rem" }}>
+        {data.support && (
+          <PortalSupport
+            key={`support-${data.ref}`}
+            refNo={data.ref}
+            data={data.support}
+            card={card}
+            sectionTitle={sectionTitle}
+            input={input}
+            label={label}
+            onSent={() => load(data.ref)}
+          />
+        )}
+
+        {/* General requests, for anyone without support above. */}
+        {!data.support && <div style={{ ...card, marginTop: "1rem" }}>
           <p style={sectionTitle}>Send us a request</p>
 
           {sent && (
@@ -452,7 +467,7 @@ export default function CustomerPortal() {
               ))}
             </div>
           )}
-        </div>
+        </div>}
 
         <p style={{ fontSize: 12, color: "var(--c-light)", textAlign: "center", marginTop: "1.5rem" }}>
           Need a hand? Email <a href="mailto:support@tsu.agency" style={{ color: TEAL }}>support@tsu.agency</a> and we’ll pick it up.

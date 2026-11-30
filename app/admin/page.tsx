@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getDashboard, portalConfigured } from "@/lib/portal";
+import { isLate, listRequests, needsReply } from "@/lib/support";
 import { Card, Empty, NotConfigured, Pill, Section, Table, Td, money, when } from "./ui";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,7 @@ const KIND_LABEL: Record<string, string> = {
   emailed: "Emailed",
   signed: "Signed",
   plan: "Plan",
+  support: "Support",
   payment: "Payment",
   follow_up: "Follow-up",
   update_request: "Update request",
@@ -19,7 +21,9 @@ const KIND_LABEL: Record<string, string> = {
 export default async function AdminDashboard() {
   if (!portalConfigured()) return <NotConfigured />;
 
-  const d = await getDashboard();
+  const [d, requests] = await Promise.all([getDashboard(), listRequests({ resolved: false })]);
+  const waiting = requests.filter(needsReply);
+  const overdue = waiting.filter(r => isLate(r)).length;
 
   return (
     <>
@@ -38,6 +42,14 @@ export default async function AdminDashboard() {
           tone={d.emailFailures7 > 0 ? "warn" : "good"}
         />
         <Card label="Inbound emails" value={d.inboundTotal} hint="replies captured" />
+        <Link href="/admin/support">
+          <Card
+            label="Support waiting for a reply"
+            value={waiting.length}
+            hint={overdue ? `${overdue} overdue` : "none overdue"}
+            tone={overdue ? "warn" : "default"}
+          />
+        </Link>
       </div>
 
       <Section

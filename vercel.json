@@ -8,6 +8,10 @@
     {
       "path": "/api/cron/mail-sync",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/support-watch",
+      "schedule": "*/30 14-23 * * 1-5"
     }
   ]
 }

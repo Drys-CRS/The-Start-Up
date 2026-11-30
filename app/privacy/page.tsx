@@ -47,11 +47,19 @@ export default function PrivacyPage() {
             payment succeeded. We never receive or store your full card details.
           </li>
           <li>
-            <strong>Messages:</strong> anything you send us, including update requests from the status page and
+            <strong>Messages:</strong> anything you send us, including support and update requests from your portal and
             email you send to our support address. We keep a copy of our email correspondence with you, so the
             team can see the full history of your project in one place.
           </li>
         </ul>
+      </LegalSection>
+
+      <LegalSection title="Systems we run for clients">
+        <p>
+          When a client has a Managed Systems plan, we host and look after their system, including any personal
+          information it holds. We handle that information only to provide the service to the client, who decides how
+          it’s used. If your information is in a client’s system, please contact that business about it.
+        </p>
       </LegalSection>
 
       <LegalSection title="Information collected automatically">
