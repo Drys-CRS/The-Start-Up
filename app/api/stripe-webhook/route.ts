@@ -4,9 +4,23 @@ import { SCOPE_BOARD_ID, SCOPE, setSimpleColumn, addUpdateToItem, getScopeById }
 import { track } from "@vercel/analytics/server";
 import { sendStatusEmail, sendTeamAlert } from "@/lib/email";
 import { mondayBoardUrl } from "@/lib/links";
-import { findScopeLock, logActivity, recordPayment, updateScopeLock } from "@/lib/db";
+import { dbConfigured, findScopeLock, logActivity, recordPayment, updateScopeLock } from "@/lib/db";
+import { claimEvent, receiveEvent } from "@/lib/billing";
+import type { MilestoneKey } from "@/lib/pricing";
+import { STAGE_AFTER_PAYMENT } from "@/lib/status";
 
 export const runtime = "nodejs";
+
+// Stripe may deliver an event more than once, and retries whenever we answer
+// 500. Each event runs in this order so that either is safe:
+//   1. Stop if it has already been handled.
+//   2. Do the work that must not be lost. It is all repeatable: set a stage,
+//      upsert a payment by session id. If any of it fails, answer 500 and
+//      Stripe sends the event again.
+//   3. Claim the event. Only one delivery can.
+//   4. The winner sends the emails and alerts and writes the timeline, once.
+const retry = () => NextResponse.json({ error: "downstream failed" }, { status: 500 });
+const received = () => NextResponse.json({ received: true });
 
 export async function POST(req: NextRequest) {
   // Lazy-init: constructing Stripe at module scope breaks `next build` when
@@ -29,28 +43,47 @@ export async function POST(req: NextRequest) {
   if (event.type === "checkout.session.completed") {
     const session     = event.data.object as Stripe.Checkout.Session;
     const scopeLockId = session.client_reference_id;
-    const paymentType = (session.metadata?.payment_type as string) || "deposit";
+    const paymentType = ((session.metadata?.payment_type as string) || "deposit") as MilestoneKey;
+    const customerEmail = session.customer_details?.email || session.customer_email || null;
+
+    // Completed is not the same as paid: a delayed payment method completes
+    // checkout first and settles, or fails, later. Only money that has arrived
+    // may move a deal forward. A subscription on trial has nothing to pay yet.
+    if (session.mode !== "subscription" && session.payment_status !== "paid") {
+      console.warn("stripe webhook: checkout completed but unpaid", session.id, session.payment_status);
+      return received();
+    }
+
+    const seen = await receiveEvent(event);
+    if (!seen.ok) return retry();
+    if (seen.processed) return received();
 
     // The optional monthly plan is a subscription checkout, not a build milestone.
     // Without this guard it falls through as a "deposit" and marks the Scope Lock
     // "Deposit Paid" even though no deposit was paid.
     if (session.mode === "subscription") {
-      if (scopeLockId) {
-        await addUpdateToItem(
-          scopeLockId,
-          `<strong>Monthly plan started</strong><br>Stripe session: ${session.id}`,
-        );
-      }
       const monthlyDeal = scopeLockId ? await findScopeLock({ mondayItemId: scopeLockId }) : null;
-      await recordPayment({
+      const saved = await recordPayment({
         stripeSessionId: session.id,
         kind: "monthly",
         scopeLockId: monthlyDeal?.id || null,
         mondayItemId: scopeLockId,
         amountCents: session.amount_total ?? null,
         currency: session.currency || "usd",
-        customerEmail: session.customer_details?.email || session.customer_email || null,
+        customerEmail,
       });
+      if (!saved && dbConfigured()) return retry();
+
+      const claim = await claimEvent(event.id);
+      if (!claim.ok) return retry();
+      if (!claim.claimed) return received();
+
+      if (scopeLockId) {
+        await addUpdateToItem(
+          scopeLockId,
+          `<strong>Monthly plan started</strong><br>Stripe session: ${session.id}`,
+        );
+      }
       if (monthlyDeal?.id) {
         await logActivity({
           kind: "payment",
@@ -65,7 +98,7 @@ export async function POST(req: NextRequest) {
           subject: "Monthly plan started",
           heading: "A customer started the monthly plan",
           rows: [
-            ["Email", session.customer_details?.email || session.customer_email],
+            ["Email", customerEmail],
             ["Scope Lock item", scopeLockId],
             ["Stripe session", session.id],
           ],
@@ -73,75 +106,69 @@ export async function POST(req: NextRequest) {
         }),
         track("Monthly Plan Started"),
       ]);
-      return NextResponse.json({ received: true });
+      return received();
     }
 
-    // Completed is not the same as paid: a delayed payment method completes
-    // checkout first and settles, or fails, later. Only money that has arrived
-    // may move a deal forward.
-    if (session.payment_status !== "paid") {
-      console.warn("stripe webhook: checkout completed but unpaid", session.id, session.payment_status);
-      return NextResponse.json({ received: true });
-    }
-
-    // Map each payment stage to a Monday.com Scope Lock status label
-    const STAGE_MAP: Record<string, string> = {
-      deposit: "Deposit Paid",   // 10% — planning starts
-      mvp:     "Build Active",   // 80% — MVP approved, full build underway
-      balance: "Delivered",      // 10% — project complete
-    };
-
-    const stageLabel = STAGE_MAP[paymentType];
+    const stageLabel = STAGE_AFTER_PAYMENT[paymentType];
     if (scopeLockId && stageLabel) {
       try {
         await setSimpleColumn(SCOPE_BOARD_ID, scopeLockId, SCOPE.stage, stageLabel);
       } catch (e) {
         console.error("Monday update failed", e);
-        return NextResponse.json({ error: "downstream failed" }, { status: 500 });
+        return retry();
       }
 
-      // Side-effects below are best-effort: a successful payment must never
-      // become a webhook 500 because an update or email failed.
+      // Look up the stored ref from the Monday item so the email can link the
+      // customer straight to /status?ref=…
+      const record = await getScopeById(scopeLockId).catch(() => null);
+      const ref = record?.ref || "";
+      const paidAt = new Date(event.created * 1000).toISOString();
+
+      const deal = await findScopeLock({ mondayItemId: scopeLockId, refNo: ref });
+      const saved = await recordPayment({
+        stripeSessionId: session.id,
+        kind: paymentType,
+        scopeLockId: deal?.id || null,
+        mondayItemId: scopeLockId,
+        amountCents: session.amount_total ?? null,
+        currency: session.currency || "usd",
+        customerEmail,
+        raw: { stage: stageLabel },
+      });
+      if (!saved && dbConfigured()) return retry();
+
+      if (deal?.id) {
+        const updated = await updateScopeLock(deal.id, {
+          stage: stageLabel,
+          ...(paymentType === "deposit" ? { depositPaidAt: paidAt } : {}),
+          ...(paymentType === "balance" ? { deliveredAt: paidAt } : {}),
+        });
+        if (!updated) return retry();
+      }
+
+      const claim = await claimEvent(event.id);
+      if (!claim.ok) return retry();
+      if (!claim.claimed) return received();
+
+      // Everything below is best-effort: a successful payment must never become
+      // a webhook 500 because an update or email failed.
       const amount = session.amount_total != null
         ? `${(session.amount_total / 100).toFixed(2)} ${session.currency?.toUpperCase()}`
         : "—";
-      const customerEmail = session.customer_details?.email || session.customer_email || null;
 
       try {
-        // Look up the stored ref from the Monday item so the email can link
-        // the customer straight to /status?ref=…
-        const record = await getScopeById(scopeLockId).catch(() => null);
-        const ref = record?.ref || "";
-
         await addUpdateToItem(
           scopeLockId,
           `<strong>Payment received</strong><br>Stage: ${stageLabel}<br>Amount: ${amount}<br>Stripe session: ${session.id}`,
         );
         await sendStatusEmail({ to: customerEmail, stageLabel, ref });
 
-        // Portal record of the payment and the stage it moved the deal to.
-        const deal = await findScopeLock({ mondayItemId: scopeLockId, refNo: ref });
-        await recordPayment({
-          stripeSessionId: session.id,
-          kind: paymentType,
-          scopeLockId: deal?.id || null,
-          mondayItemId: scopeLockId,
-          amountCents: session.amount_total ?? null,
-          currency: session.currency || "usd",
-          customerEmail,
-          raw: { stage: stageLabel },
-        });
         if (deal?.id) {
-          await updateScopeLock(deal.id, {
-            stage: stageLabel,
-            ...(paymentType === "deposit" ? { depositPaidAt: new Date().toISOString() } : {}),
-            ...(paymentType === "balance" ? { deliveredAt: new Date().toISOString() } : {}),
-          });
           await logActivity({
             kind: "payment",
             scopeLockId: deal.id,
             actor: "customer",
-            body: `Payment received (${amount}) — stage moved to ${stageLabel}`,
+            body: `Payment received (${amount}), stage moved to ${stageLabel}`,
             data: { paymentType, session: session.id },
           });
         }
@@ -167,5 +194,5 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ received: true });
+  return received();
 }

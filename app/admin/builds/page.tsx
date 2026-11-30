@@ -3,6 +3,7 @@ import { listDeals, portalConfigured, type DealRow } from "@/lib/portal";
 import { buildPrompt, recommendStack, type BuildScope } from "@/lib/build-prompt";
 import { mondayItemUrl } from "@/lib/links";
 import { SCOPE_BOARD_ID } from "@/lib/monday";
+import { isCommitted } from "@/lib/status";
 import { Empty, NotConfigured, Pill } from "../ui";
 import PromptCard from "./PromptCard";
 
@@ -29,14 +30,12 @@ const scopeOf = (d: DealRow): BuildScope => ({
   mondayItemId: d.monday_item_id,
 });
 
-// Scoping is done and the work is real: these are the ones worth a prompt.
-const READY = new Set(["Signed", "Deposit Paid", "Planning", "Build Active", "In Build", "Delivered"]);
-
 export default async function AdminBuilds({ searchParams }: { searchParams: { all?: string } }) {
   if (!portalConfigured()) return <NotConfigured />;
 
+  // By default, only builds that are committed: those are the ones worth a prompt.
   const showAll = searchParams?.all === "1";
-  const deals = (await listDeals()).filter(d => d.monday_item_id && (showAll || READY.has((d.stage || "").trim())));
+  const deals = (await listDeals()).filter(d => d.monday_item_id && (showAll || isCommitted(d.stage)));
 
   return (
     <>

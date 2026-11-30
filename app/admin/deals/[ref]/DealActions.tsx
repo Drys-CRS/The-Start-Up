@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { BUILD_STAGES } from "@/lib/status";
 import { addNote, changeStage, replyToCustomer, resendConfirmation, type ActionResult } from "../../actions";
 
 // The interactive half of a deal page: reply, move stage, re-send the confirmation,
 // or leave a private note. Kept in a client component so the rest of the page stays
 // server-rendered.
-
-const STAGES = ["New", "Signed", "Reviewing", "Scoped & Sent", "Approved", "Deposit Paid", "Planning", "In Build", "Delivered"];
 
 const box =
   "w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100 dark:focus:ring-teal-900";
@@ -68,7 +67,7 @@ export default function DealActions({ refNo, stage, email }: { refNo: string; st
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <select value={nextStage} onChange={e => setNextStage(e.target.value)} className={`${box} max-w-xs`}>
-              {STAGES.map(s => (
+              {BUILD_STAGES.map(s => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>

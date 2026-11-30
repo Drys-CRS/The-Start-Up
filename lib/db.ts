@@ -144,7 +144,7 @@ export async function findScopeLock(by: { mondayItemId?: string | null; refNo?: 
   const client = db();
   if (!client) return null;
   try {
-    let query = client.from("scope_locks").select("id, ref_no, email, company, tier, stage, monday_item_id").limit(1);
+    let query = client.from("scope_locks").select("id, ref_no, email, company, tier, stage, monday_item_id, amount_usd").limit(1);
     if (by.mondayItemId) query = query.eq("monday_item_id", by.mondayItemId);
     else if (by.refNo) query = query.eq("ref_no", by.refNo);
     else return null;
@@ -165,6 +165,7 @@ export type ScopeLockPatch = {
   followups?: string;
   unsubscribedAt?: string;
   amountUsd?: number;
+  termsVersion?: string;
   monthlyToolsUsd?: number;
 };
 
@@ -183,6 +184,7 @@ export async function updateScopeLock(id: string, patch: ScopeLockPatch): Promis
   if (patch.followups !== undefined) row.followups = patch.followups;
   if (patch.unsubscribedAt !== undefined) row.unsubscribed_at = patch.unsubscribedAt;
   if (patch.amountUsd !== undefined) row.amount_usd = patch.amountUsd;
+  if (patch.termsVersion !== undefined) row.terms_version = patch.termsVersion;
   if (patch.monthlyToolsUsd !== undefined) row.monthly_tools_usd = patch.monthlyToolsUsd;
   if (!Object.keys(row).length) return false;
   try {
@@ -343,6 +345,10 @@ export type PaymentInput = {
 
 // ── Matching inbound mail to people ─────────────────────────────────────────
 
+// email_lc is the address trimmed and lowercased by the database. These lookups
+// used ilike, where _ and % are wildcards, so a_b@x.com also matched
+// axb@x.com. One of them decides which deals a signed-in customer can see.
+
 // Most recent deal for an email address. Used to attach a mailbox conversation to
 // the right Scope Lock when the subject carries no reference number.
 export async function findScopeLockByEmail(email: string): Promise<{ id: string; ref_no: string } | null> {
@@ -353,7 +359,7 @@ export async function findScopeLockByEmail(email: string): Promise<{ id: string;
     const { data, error } = await client
       .from("scope_locks")
       .select("id, ref_no")
-      .ilike("email", address)
+      .eq("email_lc", address)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -381,7 +387,7 @@ export async function listDealsForEmail(
     const { data, error } = await client
       .from("scope_locks")
       .select("ref_no, company, stage, created_at")
-      .ilike("email", address)
+      .eq("email_lc", address)
       .order("created_at", { ascending: false });
     if (error) {
       fail("listDealsForEmail", error);

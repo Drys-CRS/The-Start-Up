@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveScopeLock } from "@/lib/monday";
-import { createCheckoutUrl, isDepositPaid } from "@/lib/payments";
+import { createCheckoutUrl } from "@/lib/payments";
+import { isDepositPaid } from "@/lib/status";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
   try {
     url = await createCheckoutUrl(record, paymentType);
   } catch (e) {
-    console.error("[checkout] Stripe rejected the session:", e);
+    console.error("[checkout] could not start checkout:", e);
     return NextResponse.json(
       { error: "We could not start checkout just now. Try again, or email support@tsu.agency." },
       { status: 502 },

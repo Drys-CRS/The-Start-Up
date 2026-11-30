@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { tierKey } from "./links";
+import { getAgreedTotal } from "./billing";
 import { priceFor, usd, type MilestoneKey } from "./pricing";
 import { SITE_URL } from "./site";
 
@@ -20,17 +21,11 @@ import { SITE_URL } from "./site";
 
 export type PaymentType = MilestoneKey;
 
-// Stages at or beyond a paid deposit. A deposit link is never offered once one is set.
-const PAID_STAGES = new Set(["Deposit Paid", "Planning", "Build Active", "In Build", "Delivered"]);
-
-export function isDepositPaid(stageLabel: string): boolean {
-  return PAID_STAGES.has((stageLabel || "").trim());
-}
-
 const MILESTONE_NAME: Record<MilestoneKey, string> = {
   deposit: "Deposit",
   mvp: "MVP plan approval",
   balance: "Final balance",
+  full: "Payment in full",
 };
 
 /**
@@ -39,6 +34,10 @@ const MILESTONE_NAME: Record<MilestoneKey, string> = {
  * Returns null when the deal's tier is unrecognised or the milestone does not
  * exist for it: Advanced is paid in two parts, so asking it for "mvp" is a
  * caller error rather than something to improvise a price for.
+ *
+ * Charges the total saved when they signed, if there is one. Throws when that
+ * total cannot be read: not taking a payment is recoverable, taking the wrong
+ * amount is not.
  */
 export async function createCheckoutUrl(
   record: { itemId: string; email: string; tierLabel: string; ref?: string },
@@ -47,7 +46,10 @@ export async function createCheckoutUrl(
   const tier = tierKey(record.tierLabel);
   if (!tier) return null;
 
-  const price = priceFor(tier);
+  const agreed = await getAgreedTotal(record.itemId);
+  if (!agreed.ok) throw new Error("could not read the agreed price");
+
+  const price = priceFor(tier, agreed.totalUsd);
   const milestone = price.schedule.find(m => m.key === paymentType);
   if (!milestone || milestone.amount <= 0) return null;
 

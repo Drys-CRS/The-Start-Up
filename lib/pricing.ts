@@ -12,9 +12,12 @@
 // here. They outlived their end date on the page, so each tier now has one
 // price and no was-price.
 
-export type TierKey = "promo" | "premium" | "advanced";
+export type TierKey = "promo" | "premium" | "advanced" | "review";
 
-export type MilestoneKey = "deposit" | "mvp" | "balance";
+/** A build is signed for and paid in stages. A review is paid upfront. */
+export type DealKind = "build" | "review";
+
+export type MilestoneKey = "deposit" | "mvp" | "balance" | "full";
 
 type Milestone = { key: MilestoneKey; pct: number; label: string; note: string };
 
@@ -32,7 +35,12 @@ const HALF_SCHEDULE: Milestone[] = [
   { key: "balance", pct: 0.5, label: "50% on delivery", note: "Final balance on handover" },
 ];
 
+const FULL_SCHEDULE: Milestone[] = [
+  { key: "full", pct: 1, label: "Paid upfront", note: "Paid in full, books your review week" },
+];
+
 type TierConfig = {
+  kind: DealKind;
   /** The label the rest of the app stores on the deal. */
   value: string;
   name: string;
@@ -47,6 +55,7 @@ export const TIER_CONFIG: Record<TierKey, TierConfig> = {
   // because existing deals, sign links and Monday labels use them. Show `name`
   // to customers, never `value`.
   promo: {
+    kind: "build",
     value: "PROMOTIONAL (Base + Free 2 Months)",
     name: "30-Day Build",
     total: 1500,
@@ -55,6 +64,7 @@ export const TIER_CONFIG: Record<TierKey, TierConfig> = {
   },
   // No longer offered. Kept so old links and rows still resolve.
   premium: {
+    kind: "build",
     value: "Premium",
     name: "Premium",
     total: 2500,
@@ -64,12 +74,73 @@ export const TIER_CONFIG: Record<TierKey, TierConfig> = {
   // Not a bigger build. A different job: keep the systems you have and work out
   // how they talk to each other, and where AI belongs in the workflow.
   advanced: {
+    kind: "build",
     value: "Advanced (Integration + AI Layer)",
     name: "Advanced",
     total: 5000,
     schedule: HALF_SCHEDULE,
     requiresCall: true,
   },
+  // A security and reliability review of a tool the client already has, plus
+  // fixes for the critical findings.
+  review: {
+    kind: "review",
+    value: "Readiness Review",
+    name: "Production Readiness Review",
+    total: 1500,
+    schedule: FULL_SCHEDULE,
+    requiresCall: false,
+  },
+};
+
+// ── Managed Systems plans ────────────────────────────────────────────────────
+
+export type PlanKey = "managed" | "managed_plus";
+
+export type Plan = {
+  name: string;
+  monthlyUsd: number;
+  improvementsPerMonth: number;
+  /** Business hours to a first reply. Eight is one full business day. */
+  responseHours: number;
+  responseLabel: string;
+  quarterlyRoadmap: boolean;
+};
+
+export const PLANS: Record<PlanKey, Plan> = {
+  managed: {
+    name: "Managed",
+    monthlyUsd: 750,
+    improvementsPerMonth: 2,
+    responseHours: 8,
+    responseLabel: "Reply by the next business day",
+    quarterlyRoadmap: false,
+  },
+  managed_plus: {
+    name: "Managed Plus",
+    monthlyUsd: 1500,
+    improvementsPerMonth: 6,
+    responseHours: 4,
+    responseLabel: "Reply within 4 business hours",
+    quarterlyRoadmap: true,
+  },
+};
+
+/** Plans cannot be bought until the support side that delivers them is live. */
+export const PLANS_ON_SALE = false;
+
+/** Minimum term, then month to month. */
+export const PLAN_MIN_MONTHS = 3;
+
+/** After delivery, defects in what we delivered are fixed free for this long. */
+export const WARRANTY_DAYS = 30;
+
+/** Response targets count these hours only, skipping US federal holidays. */
+export const BUSINESS_HOURS = {
+  timeZone: "America/Chicago",
+  openHour: 9,
+  closeHour: 17,
+  label: "Monday to Friday, 9am to 5pm US Central, excluding US federal holidays",
 };
 
 export type Price = {
@@ -86,9 +157,13 @@ export type Price = {
   balance: number;
 };
 
-export function priceFor(tier: TierKey): Price {
+/**
+ * What a tier costs. Pass the total saved when the customer signed to cost the
+ * milestones of an existing deal, so a price change never reaches them.
+ */
+export function priceFor(tier: TierKey, agreedTotal?: number | null): Price {
   const cfg = TIER_CONFIG[tier];
-  const total = cfg.total;
+  const total = agreedTotal || cfg.total;
 
   // Rounded per milestone, then the largest one absorbs any rounding error, so
   // the plan always adds up to the total exactly.

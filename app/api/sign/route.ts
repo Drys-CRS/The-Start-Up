@@ -4,7 +4,10 @@ import { SCOPE_BOARD_ID, addFileToItem, addUpdateToItem, changeItemStage, resolv
 import { rateLimit } from "@/lib/rate-limit";
 import { sendStatusEmail, sendTeamAlert } from "@/lib/email";
 import { findScopeLock, logActivity, updateScopeLock } from "@/lib/db";
-import { mondayBoardUrl } from "@/lib/links";
+import { mondayBoardUrl, tierKey } from "@/lib/links";
+import { LEGAL_UPDATED } from "@/lib/company";
+import { priceFor, usd } from "@/lib/pricing";
+import { isDepositPaid } from "@/lib/status";
 
 export const runtime = "nodejs";
 
@@ -178,9 +181,25 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Signing moves the deal to Signed, and Signed asks for the deposit. Signing
+  // again after paying would ask for it a second time.
+  if (isDepositPaid(record.stageLabel)) {
+    return NextResponse.json(
+      { error: "This agreement is already signed and the deposit is paid. Sign in at /status to see your project." },
+      { status: 409 },
+    );
+  }
+
   const refNo = (record.ref || (typeof ref === "string" ? ref : "")).replace(/[^\w-]/g, "").slice(0, 40);
   const safeName = escapeHtml(name);
   const signedAt = new Date().toISOString();
+
+  // The price they are agreeing to, saved so later payments charge this figure
+  // even if prices change. Signing again keeps the first one.
+  const deal = await findScopeLock({ mondayItemId: record.itemId, refNo });
+  const key = tierKey(record.tierLabel);
+  const alreadyAgreed = deal?.amount_usd ? Number(deal.amount_usd) : null;
+  const agreedTotal = alreadyAgreed ?? (key ? priceFor(key).total : null);
 
   // Generate signature certificate PDF (optional — swallow errors)
   let certBytes: Uint8Array | null = null;
@@ -201,21 +220,28 @@ export async function POST(req: NextRequest) {
       : Promise.resolve(),
     addUpdateToItem(
       record.itemId,
-      `<strong>Agreement signed digitally</strong><br>Signatory: ${safeName}<br>Reference: ${refNo}<br>Timestamp: ${new Date(signedAt).toUTCString()}`,
+      `<strong>Agreement signed digitally</strong><br>Signatory: ${safeName}<br>Reference: ${refNo}<br>Agreed total: ${agreedTotal ? usd(agreedTotal) : "unknown tier"}<br>Timestamp: ${new Date(signedAt).toUTCString()}`,
     ),
     changeItemStage(record.itemId, "Signed"),
   ]);
 
   // Mirror the signature into Postgres for the portal timeline.
-  const deal = await findScopeLock({ mondayItemId: record.itemId, refNo });
+  let priceSaved = false;
   if (deal?.id) {
-    await updateScopeLock(deal.id, { stage: "Signed", signedAt, signatureName: name });
+    const updated = await updateScopeLock(deal.id, {
+      stage: "Signed",
+      signedAt,
+      signatureName: name,
+      termsVersion: LEGAL_UPDATED,
+      ...(agreedTotal && !alreadyAgreed ? { amountUsd: agreedTotal } : {}),
+    });
+    priceSaved = updated && !!agreedTotal;
     await logActivity({
       kind: "signed",
       scopeLockId: deal.id,
       actor: "customer",
       body: `Agreement signed by ${name}`,
-      data: { ref: refNo },
+      data: { ref: refNo, agreedTotal },
     });
   }
 
@@ -229,6 +255,7 @@ export async function POST(req: NextRequest) {
         ["Signatory", name],
         ["Email", record.email],
         ["Reference", refNo],
+        ["Agreed total", `${agreedTotal ? usd(agreedTotal) : "unknown tier"}${priceSaved ? "" : " (NOT SAVED: set it on the deal before taking payment)"}`],
         ["Scope Lock item", record.itemId],
       ],
       link: { label: "Open Scope Locks board", url: mondayBoardUrl(SCOPE_BOARD_ID) },

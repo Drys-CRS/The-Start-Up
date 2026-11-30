@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getScopeStatus } from "@/lib/monday";
 import { getCustomerBundle, listDealsForEmail } from "@/lib/db";
-import { STAGE_ORDER, stageMeta } from "@/lib/status";
+import { STAGE_ORDER, isDepositPaid, isSignable, stageMeta } from "@/lib/status";
 import { payUrl, signUrl } from "@/lib/links";
-import { isDepositPaid } from "@/lib/payments";
 import { rateLimit } from "@/lib/rate-limit";
 import { PORTAL_COOKIE, readSession } from "@/lib/portal-auth";
 
@@ -19,9 +18,6 @@ export const runtime = "nodejs";
 //
 // Scope is deliberately narrow — the customer's own milestones, payments, and
 // requests. Admin notes, the internal timeline and the email log never appear here.
-
-// Stages where the customer still has an agreement to sign.
-const SIGNABLE = new Set(["New", "Reviewing", "Scoped & Sent", "Approved"]);
 
 const REQUEST_PREFIX = "Customer requested an update: ";
 
@@ -69,7 +65,7 @@ export async function POST(req: NextRequest) {
 
   // The one thing they can act on right now, if anything.
   let action: { kind: "sign" | "pay"; label: string; url: string } | null = null;
-  if (SIGNABLE.has(stage)) {
+  if (isSignable(stage)) {
     action = {
       kind: "sign",
       label: "Review and sign your agreement",
