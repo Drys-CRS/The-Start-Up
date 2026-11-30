@@ -4,7 +4,7 @@ import { SCOPE_BOARD_ID, addFileToItem, addUpdateToItem, changeItemStage, resolv
 import { rateLimit } from "@/lib/rate-limit";
 import { sendStatusEmail, sendTeamAlert } from "@/lib/email";
 import { findScopeLock, logActivity, updateScopeLock } from "@/lib/db";
-import { mondayBoardUrl, tierKey } from "@/lib/links";
+import { dealKind, mondayBoardUrl, tierKey } from "@/lib/links";
 import { LEGAL_UPDATED } from "@/lib/company";
 import { priceFor, usd } from "@/lib/pricing";
 import { isDepositPaid } from "@/lib/status";
@@ -179,6 +179,11 @@ export async function POST(req: NextRequest) {
       { error: "We couldn't find an agreement matching this link. Please reopen the signing link from your Build Plan." },
       { status: 404 },
     );
+  }
+
+  // A review has nothing to sign, and signing would put it on a build's stages.
+  if (dealKind(record.tierLabel) === "review") {
+    return NextResponse.json({ error: "A Readiness Review has no agreement to sign." }, { status: 400 });
   }
 
   // Signing moves the deal to Signed, and Signed asks for the deposit. Signing

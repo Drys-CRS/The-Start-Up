@@ -35,7 +35,7 @@ export default async function AdminBuilds({ searchParams }: { searchParams: { al
 
   // By default, only builds that are committed: those are the ones worth a prompt.
   const showAll = searchParams?.all === "1";
-  const deals = (await listDeals()).filter(d => d.monday_item_id && (showAll || isCommitted(d.stage)));
+  const deals = (await listDeals()).filter(d => d.kind === "build" && d.monday_item_id && (showAll || isCommitted(d.stage)));
 
   return (
     <>

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveScopeLock } from "@/lib/monday";
 import { createCheckoutUrl } from "@/lib/payments";
-import { isDepositPaid } from "@/lib/status";
+import { isDepositPaid, isReviewPaid } from "@/lib/status";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -27,6 +27,10 @@ export async function POST(req: NextRequest) {
       { error: "The deposit for this agreement has already been paid." },
       { status: 409 },
     );
+  }
+
+  if (paymentType === "full" && isReviewPaid(record.stageLabel)) {
+    return NextResponse.json({ error: "This review has already been paid for." }, { status: 409 });
   }
 
   let url: string | null = null;

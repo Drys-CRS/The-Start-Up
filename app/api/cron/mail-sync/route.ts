@@ -18,7 +18,7 @@ const FOLDERS: MailFolder[] = ["inbox", "sentitems"];
 
 // Reference numbers appear in our subject lines, which is the most reliable way to
 // tie a conversation to a deal. Falls back to matching the other party's address.
-const REF_PATTERN = /\b(SL-\d{6,}|LEGACY-\d+)\b/i;
+const REF_PATTERN = /\b((?:SL|RR)-\d{6,}|LEGACY-\d+)\b/i;
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;

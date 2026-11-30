@@ -60,8 +60,8 @@ export async function getDashboard(): Promise<Dashboard> {
   const [leads7, leads30, plans7, plans30, signed30, emailFailures7, inboundTotal] = await Promise.all([
     countRows("leads", q => q.gte("created_at", d7)),
     countRows("leads", q => q.gte("created_at", d30)),
-    countRows("scope_locks", q => q.gte("created_at", d7)),
-    countRows("scope_locks", q => q.gte("created_at", d30)),
+    countRows("scope_locks", q => q.eq("kind", "build").gte("created_at", d7)),
+    countRows("scope_locks", q => q.eq("kind", "build").gte("created_at", d30)),
     countRows("scope_locks", q => q.gte("signed_at", d30)),
     countRows("emails", q => q.gte("created_at", d7).in("status", ["failed", "bounced", "complained"])),
     countRows("emails", q => q.eq("direction", "inbound")),
@@ -137,6 +137,8 @@ export type DealRow = {
   id: string;
   created_at: string;
   ref_no: string;
+  kind: "build" | "review";
+  vertical: string | null;
   company: string | null;
   contact: string | null;
   email: string;
@@ -161,7 +163,7 @@ export type DealRow = {
 };
 
 const DEAL_FIELDS =
-  "id, created_at, ref_no, company, contact, email, tier, stage, stage_changed_at, signed_at, signature_name, " +
+  "id, created_at, ref_no, kind, vertical, company, contact, email, tier, stage, stage_changed_at, signed_at, signature_name, " +
   "deposit_paid_at, delivered_at, amount_usd, monthly_tools_usd, followups, unsubscribed_at, monday_item_id, " +
   "goal, bottleneck, workflow, musthaves, integrations, start_date";
 

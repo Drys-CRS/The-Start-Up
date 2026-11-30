@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDeal, portalConfigured } from "@/lib/portal";
 import DealActions from "./DealActions";
-import { mondayBoardUrl } from "@/lib/links";
+import { mondayBoardUrl, tierName } from "@/lib/links";
 import { SCOPE_BOARD_ID } from "@/lib/monday";
 import {
   Empty, NotConfigured, Pill, Section, Table, Td,
@@ -23,6 +23,14 @@ const ANSWERS: { label: string; key: "goal" | "bottleneck" | "workflow" | "musth
   { label: "Integrations", key: "integrations" },
 ];
 
+// A review's answers are stored in the same columns. See app/api/review.
+const REVIEW_ANSWERS: typeof ANSWERS = [
+  { label: "What the tool does", key: "goal" },
+  { label: "What worries them", key: "bottleneck" },
+  { label: "Data and users", key: "workflow" },
+  { label: "Built with, and where", key: "integrations" },
+];
+
 export default async function AdminDeal({ params }: { params: { ref: string } }) {
   if (!portalConfigured()) return <NotConfigured />;
 
@@ -31,6 +39,7 @@ export default async function AdminDeal({ params }: { params: { ref: string } })
   if (!detail) notFound();
 
   const { deal, timeline, emails, payments } = detail;
+  const isReview = deal.kind === "review";
   const paidCents = payments.reduce((sum, p) => sum + (p.amount_cents || 0), 0);
 
   return (
@@ -57,17 +66,17 @@ export default async function AdminDeal({ params }: { params: { ref: string } })
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
-        <Fact label="Tier" value={deal.tier} />
-        <Fact label="Signed" value={deal.signed_at ? `${day(deal.signed_at)}${deal.signature_name ? ` by ${deal.signature_name}` : ""}` : "Not signed"} />
+        <Fact label="Tier" value={tierName(deal.tier)} />
+        {isReview ? <Fact label="Type of firm" value={deal.vertical} /> : <Fact label="Signed" value={deal.signed_at ? `${day(deal.signed_at)}${deal.signature_name ? ` by ${deal.signature_name}` : ""}` : "Not signed"} />}
         <Fact label="Paid to date" value={payments.length ? money(paidCents) : "—"} />
-        <Fact label="Target start" value={deal.start_date ? day(deal.start_date) : "—"} />
+        <Fact label="Agreed total" value={usd(deal.amount_usd)} />
       </div>
 
-      <DealActions refNo={deal.ref_no} stage={deal.stage} email={deal.email} />
+      <DealActions refNo={deal.ref_no} kind={deal.kind} stage={deal.stage} email={deal.email} />
 
       <Section title="Their answers">
         <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-          {ANSWERS.map(a => (
+          {(isReview ? REVIEW_ANSWERS : ANSWERS).map(a => (
             <div key={a.key}>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{a.label}</p>
               <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-300">
@@ -135,7 +144,7 @@ export default async function AdminDeal({ params }: { params: { ref: string } })
       </Section>
 
       <p className="mt-8 text-xs text-slate-500 dark:text-slate-400">
-        Monthly tools estimate: {usd(deal.monthly_tools_usd)} · reminder state: {deal.followups || "none"}
+        {deal.start_date ? `Target start ${day(deal.start_date)} · ` : ""}reminder state: {deal.followups || "none"}
       </p>
     </>
   );

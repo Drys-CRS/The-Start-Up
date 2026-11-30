@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isDepositPaid } from "@/lib/status";
+import { isDepositPaid, isReviewPaid } from "@/lib/status";
 
 // Shared presentation pieces for the admin portal. Plain server components: the
 // portal is read-only, so none of this needs client-side JavaScript.
@@ -82,7 +82,7 @@ export function statusTone(status?: string | null): "good" | "warn" | "info" {
 
 export function stageTone(stage?: string | null): "good" | "warn" | "info" {
   if (!stage) return "info";
-  if (isDepositPaid(stage)) return "good";
+  if (isDepositPaid(stage) || isReviewPaid(stage)) return "good";
   if (stage === "New") return "warn";
   return "info";
 }

@@ -18,6 +18,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
+      url: `${siteUrl}/readiness-review`,
+      lastModified: "2026-11-30",
+      changeFrequency: "monthly",
+      priority: 0.9,
+    },
+    {
       url: `${siteUrl}/crm-demo`,
       lastModified: "2026-06-29",
       changeFrequency: "monthly",
@@ -31,19 +37,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${siteUrl}/privacy`,
-      lastModified: "2026-09-14",
+      lastModified: "2026-11-30",
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
       url: `${siteUrl}/terms`,
-      lastModified: "2026-09-14",
+      lastModified: "2026-11-30",
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
       url: `${siteUrl}/refund-policy`,
-      lastModified: "2026-09-14",
+      lastModified: "2026-11-30",
       changeFrequency: "yearly",
       priority: 0.3,
     },

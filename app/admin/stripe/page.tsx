@@ -18,7 +18,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-const TIERS: TierKey[] = ["promo", "premium", "advanced"];
+const TIERS: TierKey[] = ["promo", "premium", "advanced", "review"];
 
 export default async function AdminStripe() {
   const audit = await auditStripe();

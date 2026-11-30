@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { BUILD_STAGES } from "@/lib/status";
+import { stagesFor } from "@/lib/status";
+import type { DealKind } from "@/lib/pricing";
 import { addNote, changeStage, replyToCustomer, resendConfirmation, type ActionResult } from "../../actions";
 
 // The interactive half of a deal page: reply, move stage, re-send the confirmation,
@@ -15,7 +16,7 @@ const primary =
 const secondary =
   "inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-50 transition-colors";
 
-export default function DealActions({ refNo, stage, email }: { refNo: string; stage: string; email: string }) {
+export default function DealActions({ refNo, kind, stage, email }: { refNo: string; kind: DealKind; stage: string; email: string }) {
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
   const [reply, setReply] = useState("");
@@ -67,7 +68,7 @@ export default function DealActions({ refNo, stage, email }: { refNo: string; st
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <select value={nextStage} onChange={e => setNextStage(e.target.value)} className={`${box} max-w-xs`}>
-              {BUILD_STAGES.map(s => (
+              {stagesFor(kind).map(s => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>

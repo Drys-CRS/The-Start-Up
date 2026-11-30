@@ -18,6 +18,7 @@ type Portal = {
   company: string;
   contact: string;
   tier: string;
+  kind: "build" | "review";
   stage: string;
   stages: string[];
   title: string;
@@ -41,9 +42,10 @@ const REQUEST_KINDS = [
 ];
 
 const PAYMENT_LABEL: Record<string, string> = {
-  deposit: "10% deposit",
-  mvp: "80% on MVP approval",
-  balance: "10% final balance",
+  deposit: "Deposit",
+  mvp: "MVP approval",
+  balance: "Final balance",
+  full: "Readiness Review",
   monthly: "Monthly support plan",
 };
 
@@ -254,7 +256,7 @@ export default function CustomerPortal() {
               {error && <p style={{ color: "#dc2626", fontSize: 13, marginTop: "1rem", textAlign: "center" }}>{error}</p>}
 
               <p style={{ fontSize: 12, color: "var(--c-light)", marginTop: "1.5rem", textAlign: "center" }}>
-                Using a different address to the one on your Build Plan? Email{" "}
+                Using a different address to the one you signed up with? Email{" "}
                 <a href="mailto:support@tsu.agency" style={{ color: TEAL }}>support@tsu.agency</a>.
               </p>
             </>
@@ -266,7 +268,11 @@ export default function CustomerPortal() {
   }
 
   // ── Portal ────────────────────────────────────────────────────────────────
-  const steps: { key: keyof Milestones; label: string }[] = [
+  const steps: { key: keyof Milestones; label: string }[] = data.kind === "review" ? [
+    { key: "submitted", label: "Review requested" },
+    { key: "depositPaid", label: "Paid and booked" },
+    { key: "delivered", label: "Report delivered" },
+  ] : [
     { key: "submitted", label: "Build Plan received" },
     { key: "signed", label: "Agreement signed" },
     { key: "depositPaid", label: "Deposit paid" },

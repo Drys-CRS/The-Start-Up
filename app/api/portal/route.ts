@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getScopeStatus } from "@/lib/monday";
 import { getCustomerBundle, listDealsForEmail } from "@/lib/db";
-import { STAGE_ORDER, isDepositPaid, isSignable, stageMeta } from "@/lib/status";
-import { payUrl, signUrl } from "@/lib/links";
+import { REVIEW_STAGES, STAGE_ORDER, isDepositPaid, isSignable, paymentDue, stageMeta } from "@/lib/status";
+import { dealKind, payUrl, signUrl, tierName } from "@/lib/links";
 import { rateLimit } from "@/lib/rate-limit";
 import { PORTAL_COOKIE, readSession } from "@/lib/portal-auth";
 
@@ -62,10 +62,13 @@ export async function POST(req: NextRequest) {
 
   const stage = record?.stageLabel || deal?.stage || "";
   const meta = stageMeta(stage);
+  const tierLabel = deal?.tier || record?.tierLabel || "";
+  const kind = dealKind(tierLabel);
+  const due = paymentDue(stage);
 
   // The one thing they can act on right now, if anything.
   let action: { kind: "sign" | "pay"; label: string; url: string } | null = null;
-  if (isSignable(stage)) {
+  if (kind === "build" && isSignable(stage)) {
     action = {
       kind: "sign",
       label: "Review and sign your agreement",
@@ -73,13 +76,13 @@ export async function POST(req: NextRequest) {
         ref: refNo,
         itemId: record?.itemId || deal?.monday_item_id || "",
         email: record?.email || deal?.email || email,
-        tierLabel: deal?.tier || record?.tierLabel || "",
+        tierLabel,
       }),
     };
-  } else if (stage === "Signed") {
+  } else if (due) {
     action = {
       kind: "pay",
-      label: "Pay your deposit",
+      label: due === "full" ? "Pay for your review" : "Pay your deposit",
       url: payUrl({ itemId: record?.itemId || deal?.monday_item_id || "", email: record?.email || deal?.email || email }),
     };
   }
@@ -91,9 +94,10 @@ export async function POST(req: NextRequest) {
     ref: refNo,
     company: deal?.company || record?.name || "",
     contact: deal?.contact || "",
-    tier: deal?.tier || record?.tierLabel || "",
+    tier: tierName(tierLabel),
+    kind,
     stage,
-    stages: STAGE_ORDER,
+    stages: kind === "review" ? REVIEW_STAGES : STAGE_ORDER,
     title: meta.title,
     description: meta.description,
     next: meta.next,

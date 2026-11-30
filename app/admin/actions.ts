@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { findScopeLock, latestMailboxMessage, logActivity, updateScopeLock } from "@/lib/db";
 import { sendAsSupport, graphConfigured, SUPPORT_MAILBOX } from "@/lib/graph";
-import { sendBuildPlanConfirmation } from "@/lib/email";
-import { signUrl } from "@/lib/links";
+import { sendBuildPlanConfirmation, sendReviewConfirmation } from "@/lib/email";
+import { dealKind, payUrl, signUrl } from "@/lib/links";
 import { SCOPE, SCOPE_BOARD_ID, setSimpleColumn } from "@/lib/monday";
+import { isDelivered, isReviewPaid, stagesFor } from "@/lib/status";
 
 // Actions available from a deal page. These run server-side inside /admin, which
 // middleware.ts protects with the admin password, so the browser's credentials cover
@@ -38,7 +39,7 @@ export async function replyToCustomer(refNo: string, body: string): Promise<Acti
   const last = await latestMailboxMessage(deal.id);
   const subject = last?.subject
     ? last.subject.toLowerCase().startsWith("re:") ? last.subject : `Re: ${last.subject}`
-    : `Your build — ${deal.ref_no}`;
+    : `Your ${dealKind(deal.tier)}: ${deal.ref_no}`;
 
   try {
     await sendAsSupport({
@@ -72,6 +73,8 @@ export async function changeStage(refNo: string, stage: string): Promise<ActionR
   const deal = await dealFor(refNo);
   if (!deal) return { ok: false, message: "Couldn't find that deal." };
   if (!deal.monday_item_id) return { ok: false, message: "This deal has no Monday item, so its stage can't be changed here." };
+  const kind = dealKind(deal.tier);
+  if (!stagesFor(kind).includes(label)) return { ok: false, message: `"${label}" isn't a stage for a ${kind}.` };
 
   try {
     await setSimpleColumn(SCOPE_BOARD_ID, deal.monday_item_id, SCOPE.stage, label);
@@ -80,7 +83,12 @@ export async function changeStage(refNo: string, stage: string): Promise<ActionR
     return { ok: false, message: `Monday rejected the change: ${String(e).slice(0, 200)}` };
   }
 
-  await updateScopeLock(deal.id, { stage: label });
+  // Only the final payment used to set the delivery date, so a deal delivered
+  // any other way, such as one paid by wire, never had one.
+  await updateScopeLock(deal.id, {
+    stage: label,
+    ...(isDelivered(label) && !deal.delivered_at ? { deliveredAt: new Date().toISOString() } : {}),
+  });
   await logActivity({
     kind: "stage_change",
     scopeLockId: deal.id,
@@ -92,30 +100,30 @@ export async function changeStage(refNo: string, stage: string): Promise<ActionR
   return { ok: true, message: `Stage is now ${label}.` };
 }
 
-// Re-send the Build Plan confirmation, with a fresh signing link.
+// Re-send the confirmation: the signing link for a build, the payment link for a review.
 export async function resendConfirmation(refNo: string): Promise<ActionResult> {
   const deal = await dealFor(refNo);
   if (!deal) return { ok: false, message: "Couldn't find that deal." };
   if (!deal.email) return { ok: false, message: "This deal has no email address on file." };
 
-  const sent = await sendBuildPlanConfirmation({
-    to: deal.email,
-    company: deal.company || "",
-    ref: deal.ref_no,
-    signUrl: signUrl({
-      ref: deal.ref_no,
-      itemId: deal.monday_item_id || "",
-      email: deal.email,
-      tierLabel: deal.tier || "",
-    }),
-    tierLabel: deal.tier || "",
-  });
+  const isReview = dealKind(deal.tier) === "review";
+  if (isReview && isReviewPaid(deal.stage)) return { ok: false, message: "This review is already paid for." };
+
+  const to = { to: deal.email, company: deal.company || "", ref: deal.ref_no };
+  const itemId = deal.monday_item_id || "";
+  const sent = isReview
+    ? await sendReviewConfirmation({ ...to, payUrl: payUrl({ itemId, email: deal.email }) })
+    : await sendBuildPlanConfirmation({
+        ...to,
+        signUrl: signUrl({ ref: deal.ref_no, itemId, email: deal.email, tierLabel: deal.tier || "" }),
+        tierLabel: deal.tier || "",
+      });
 
   await logActivity({
     kind: "emailed",
     scopeLockId: deal.id,
     actor: "admin",
-    body: sent ? "Confirmation email re-sent with the signing link" : "Tried to re-send the confirmation email, but it failed",
+    body: sent ? `Confirmation email re-sent with the ${isReview ? "payment" : "signing"} link` : "Tried to re-send the confirmation email, but it failed",
     data: { to: deal.email, sent },
   });
   refresh(refNo);

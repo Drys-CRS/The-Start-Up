@@ -1,5 +1,6 @@
 import { Resend } from "resend";
-import { stageMeta } from "./status";
+import { isReviewStage, stageMeta } from "./status";
+import { priceFor, usd } from "./pricing";
 import { statusUrl, tierKey } from "./links";
 import { SITE_URL } from "./site";
 import { COMPANY } from "./company";
@@ -222,7 +223,7 @@ export function portalLinkHtml(opts: { to: string; token: string; projects: numb
   const what =
     opts.projects > 1
       ? `You have ${opts.projects} projects with us, and the portal shows all of them.`
-      : "It shows where your build is, what is next, and anything you have sent us.";
+      : "It shows where your project is, what is next, and anything you have sent us.";
 
   const body =
     eyebrow("Sign in") +
@@ -279,7 +280,7 @@ export async function sendStatusEmail(opts: {
 
   return send({
     to,
-    subject: `Your build update: ${stageMeta(stageLabel).title}`,
+    subject: `Your ${isReviewStage(stageLabel) ? "review" : "build"} update: ${stageMeta(stageLabel).title}`,
     html: statusHtml({ stageLabel, ref }),
     template: `status:${stageLabel}`,
     ref,
@@ -298,7 +299,7 @@ export function statusHtml(opts: { stageLabel: string; ref?: string }): string {
       <p style="margin:0 0 4px;font-size:12px;font-weight:700;color:#0f766e;">WHAT'S NEXT</p>
       <p style="margin:0;font-size:13px;line-height:1.5;color:${MID};">${escapeHtml(m.next)}</p>
     </div>` +
-    button("Track your build status", statusUrl(ref)) +
+    button(isReviewStage(stageLabel) ? "Track your review" : "Track your build status", statusUrl(ref)) +
     (ref ? `<p style="margin:18px 0 0;font-size:12px;color:${LIGHT};">Reference: ${escapeHtml(ref)}</p>` : "");
 
   return shell(body);
@@ -340,6 +341,42 @@ export async function sendBuildPlanConfirmation(opts: {
   });
 }
 
+// ── Customer: Readiness Review request ───────────────────────────────────────
+
+// Sent as soon as a review is requested. It carries the payment link, so the
+// request survives a closed tab or a failed checkout.
+export async function sendReviewConfirmation(opts: {
+  to: string;
+  company: string;
+  ref: string;
+  payUrl: string;
+}): Promise<boolean> {
+  return send({
+    to: opts.to,
+    subject: "Your Readiness Review request: payment link",
+    html: reviewConfirmationHtml(opts),
+    replyTo: TEAM_TO || undefined,
+    template: "review_confirmation",
+    ref: opts.ref,
+  });
+}
+
+export function reviewConfirmationHtml(opts: { company: string; ref: string; payUrl: string }): string {
+  const forCompany = opts.company ? ` for ${opts.company}` : "";
+  const body =
+    eyebrow("Review requested") +
+    heading("We have your request") +
+    paragraph(`Thanks, we've received your Readiness Review request${forCompany}. Your reference number is ${opts.ref}.`) +
+    paragraph(
+      `Your review is booked once the ${usd(priceFor("review").total)} payment goes through. If you have already paid, there is nothing more to do here.`,
+    ) +
+    button("Pay for your review", opts.payUrl) +
+    `<p style="margin:18px 0 0;font-size:12px;line-height:1.6;color:${LIGHT};">After you pay, we email you within one business day to arrange access. ` +
+    `Please don't send passwords or keys by email. Check progress anytime in <a href="${escapeHtml(statusUrl(opts.ref))}" style="color:${TEAL};">your portal</a>.</p>`;
+
+  return shell(body);
+}
+
 // ── Customer: automated follow-ups ───────────────────────────────────────────
 
 export async function sendFollowUp(opts: {
@@ -356,7 +393,7 @@ export async function sendFollowUp(opts: {
 }): Promise<boolean> {
   const body = heading(opts.heading) + opts.paragraphs.map(paragraph).join("") + button(opts.cta, opts.ctaUrl);
   const footer =
-    `You're receiving this because you used The Startup's free audit or Build Plan. ` +
+    `You're receiving this because you used The Start Up's free audit, Build Plan or Readiness Review form. ` +
     `<a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:${LIGHT};">Unsubscribe from reminders</a>`;
 
   return send({

@@ -9,7 +9,9 @@
 // had no "Build Active", which is the stage the second payment sets. No server
 // imports here, because the admin stage picker runs in the browser.
 
-import type { MilestoneKey } from "./pricing";
+import type { DealKind, MilestoneKey } from "./pricing";
+
+const clean = (label: string | null | undefined) => (label || "").trim();
 
 /** Every stage a build can be in, in order. What the admin picker offers. */
 export const BUILD_STAGES = [
@@ -25,10 +27,40 @@ export const BUILD_STAGES = [
   "Delivered",
 ] as const;
 
+/**
+ * Every stage a review can be in. None shares a name with a build stage:
+ * reminders, the portal and the admin pages decide what to do from the stage
+ * alone, so a review at "New" would be asked to sign a build agreement.
+ */
+export const REVIEW_STAGES = [
+  "Review Requested",
+  "Review Paid",
+  "Review In Progress",
+  "Review Delivered",
+] as const;
+
+export const stagesFor = (kind: DealKind): readonly string[] => (kind === "review" ? REVIEW_STAGES : BUILD_STAGES);
+
+export const isReviewStage = (label: string | null | undefined) =>
+  (REVIEW_STAGES as readonly string[]).includes(clean(label));
+
+/** A review that has been paid for. */
+export const isReviewPaid = (label: string | null | undefined) =>
+  isReviewStage(label) && clean(label) !== "Review Requested";
+
+/** The work is finished and handed over, for either kind of deal. */
+export const isDelivered = (label: string | null | undefined) =>
+  clean(label) === "Delivered" || clean(label) === "Review Delivered";
+
+/** The payment a deal is waiting for at this stage, if any. */
+export function paymentDue(label: string | null | undefined): MilestoneKey | null {
+  if (clean(label) === "Signed") return "deposit";
+  if (clean(label) === "Review Requested") return "full";
+  return null;
+}
+
 const SIGNABLE = new Set(["New", "Reviewing", "Scoped & Sent", "Approved"]);
 const DEPOSIT_PAID = new Set(["Deposit Paid", "Planning", "Build Active", "In Build", "Delivered"]);
-
-const clean = (label: string | null | undefined) => (label || "").trim();
 
 /** The customer still has an agreement to sign. */
 export const isSignable = (label: string | null | undefined) => SIGNABLE.has(clean(label));
@@ -40,11 +72,12 @@ export const isDepositPaid = (label: string | null | undefined) => DEPOSIT_PAID.
 export const isCommitted = (label: string | null | undefined) =>
   clean(label) === "Signed" || isDepositPaid(label);
 
-/** The stage each build payment moves a deal to. */
+/** The stage each payment moves a deal to. */
 export const STAGE_AFTER_PAYMENT: Partial<Record<MilestoneKey, string>> = {
   deposit: "Deposit Paid", // planning starts
   mvp: "Build Active",     // MVP approved, full build underway
   balance: "Delivered",    // project complete
+  full: "Review Paid",     // the whole price of a review
 };
 
 export type StageMeta = {
@@ -99,6 +132,33 @@ export const STAGE_META: Record<string, StageMeta> = {
     step: 5,
   },
 };
+
+Object.assign(STAGE_META, {
+  "Review Requested": {
+    title: "Review requested",
+    description: "We have your request. Your review is booked once payment goes through.",
+    next: "Pay for your review. We then email you within one business day to arrange access.",
+    step: 1,
+  },
+  "Review Paid": {
+    title: "Review booked",
+    description: "Your payment is confirmed and your review is booked.",
+    next: "We will email you within one business day to arrange access to your tool. Please don't email passwords or keys. Your review week starts once we have the access we need.",
+    step: 2,
+  },
+  "Review In Progress": {
+    title: "Review in progress",
+    description: "We have the access we need. We are reviewing your tool and fixing the critical problems we find.",
+    next: "You will get your report within one week of the day we got access.",
+    step: 3,
+  },
+  "Review Delivered": {
+    title: "Review delivered",
+    description: "Your review is finished and we have sent you the report. It covers what we fixed and what is left.",
+    next: "Read the report and reply to us with any questions.",
+    step: 4,
+  },
+});
 
 // Set by hand on the board. To the customer they are the same step.
 STAGE_META.Planning = STAGE_META["Deposit Paid"];

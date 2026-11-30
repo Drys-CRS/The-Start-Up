@@ -4,11 +4,58 @@ import { CheckCircle, ArrowRight } from "lucide-react";
 
 const TEAL = "#14b8a6";
 
+type Copy = { title: string; body: string; steps: string[]; link: string };
+
+const BUILD: Copy = {
+  title: "Payment Received",
+  body: "Your agreement is signed and your payment is confirmed. The Start Up team will be in touch within one business day.",
+  steps: [
+    "You'll get a payment receipt from Stripe, plus a confirmation email from us.",
+    "We'll email you within one business day about getting started.",
+    "Your 30-day build clock starts on the agreed start date.",
+  ],
+  link: "Track your build status",
+};
+
+// What was paid for comes from the link Stripe returns to. It only changes the
+// wording: the webhook is what records a payment.
+const COPY: Record<string, Copy> = {
+  mvp: {
+    ...BUILD,
+    body: "Your payment is confirmed. Your build is moving ahead.",
+    steps: ["You'll get a payment receipt from Stripe, plus a confirmation email from us.", "We'll keep you posted as the build progresses."],
+  },
+  balance: {
+    ...BUILD,
+    body: "Your final payment is confirmed. Thank you for building with us.",
+    steps: ["You'll get a payment receipt from Stripe, plus a confirmation email from us."],
+    link: "Open your portal",
+  },
+  full: {
+    title: "Your Review Is Booked",
+    body: "Your payment is confirmed. We'll email you within one business day to arrange access to your tool.",
+    steps: [
+      "You'll get a payment receipt from Stripe, plus a confirmation email from us.",
+      "We arrange access together. Please don't email passwords or keys.",
+      "Your review week starts once we have the access we need.",
+    ],
+    link: "Track your review",
+  },
+  monthly: {
+    title: "Monthly Support Is Set Up",
+    body: "Nothing has been charged today. Your first charge is on the date shown at checkout.",
+    steps: ["Stripe will email you a receipt each time you're charged."],
+    link: "Open your portal",
+  },
+};
+
 export default function PaidPage() {
   const [ref, setRef] = useState("");
+  const [copy, setCopy] = useState<Copy>(BUILD);
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     setRef(p.get("ref") || "");
+    setCopy(COPY[p.get("type") || ""] || BUILD);
   }, []);
   const statusHref = `/status${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`;
 
@@ -24,11 +71,10 @@ export default function PaidPage() {
       }}>
         <CheckCircle size={56} color={TEAL} style={{ margin: "0 auto 1.25rem" }} />
         <h1 style={{ fontSize: 24, fontWeight: 800, color: "var(--c-dark)", margin: "0 0 0.5rem" }}>
-          Payment Received
+          {copy.title}
         </h1>
         <p style={{ color: "var(--c-mid)", fontSize: 15, lineHeight: 1.6, margin: "0 0 1.75rem" }}>
-          Your agreement is signed and your payment is confirmed.
-          The Startup team will be in touch within one business day to kick off your build.
+          {copy.body}
         </p>
 
         <div style={{
@@ -38,11 +84,7 @@ export default function PaidPage() {
           <p style={{ fontSize: 13, fontWeight: 700, color: "var(--c-teal-text)", margin: "0 0 0.75rem" }}>
             WHAT HAPPENS NEXT
           </p>
-          {[
-            "You'll get a payment receipt from Stripe, plus a confirmation email from us.",
-            "We'll reach out within one business day to schedule your kick-off call.",
-            "Your 30-day build clock starts on the agreed start date.",
-          ].map((step, i) => (
+          {copy.steps.map((step, i) => (
             <div key={i} style={{ display: "flex", gap: 10, marginBottom: 8 }}>
               <span style={{ fontWeight: 700, color: TEAL, flexShrink: 0 }}>{i + 1}.</span>
               <span style={{ fontSize: 13, color: "var(--c-mid)" }}>{step}</span>
@@ -55,7 +97,7 @@ export default function PaidPage() {
           background: TEAL, color: "#fff", textDecoration: "none", fontWeight: 700,
           fontSize: 14, padding: "0.75rem 1.5rem", borderRadius: 10,
         }}>
-          Track your build status <ArrowRight size={16} />
+          {copy.link} <ArrowRight size={16} />
         </a>
       </div>
     </main>

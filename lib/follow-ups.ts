@@ -1,14 +1,15 @@
-// Automated follow-up sequences for the three places warm prospects stall:
+// Automated follow-up sequences for the four places warm prospects stall:
 //   lead_no_plan  — ran the calculator and left an email, never started a Build Plan
 //   plan_unsigned — submitted a Build Plan, never signed the agreement
 //   signed_unpaid — signed the agreement, never paid the deposit
+//   review_unpaid — requested a Readiness Review, never paid for it
 //
 // Progress is stored per Monday item in its "Follow-ups" text column as
 // "<sequence>:<steps sent>", or "stop" once the recipient unsubscribes. Entering a
 // new stage starts that stage's sequence from zero. The cron route sends at most one
 // email per item per run.
 
-export type Sequence = "lead_no_plan" | "plan_unsigned" | "signed_unpaid";
+export type Sequence = "lead_no_plan" | "plan_unsigned" | "signed_unpaid" | "review_unpaid";
 
 // Items that entered their stage before follow-ups launched are never emailed, so
 // the first run can't blast the historical backlog.
@@ -119,6 +120,31 @@ const SEQUENCES: Record<Sequence, Step[]> = {
           "Your signed agreement is on file, but planning can't begin until the 10% deposit is paid. It takes about a minute.",
         ],
         cta: "Pay deposit",
+      }),
+    },
+  ],
+  review_unpaid: [
+    {
+      afterHours: 24,
+      copy: c => ({
+        subject: "Your Readiness Review isn't booked yet",
+        heading: "Your request is saved",
+        paragraphs: [
+          `We have the details of your tool${forCompany(c)}. Your review is booked once it's paid for, and we then email you within one business day to arrange access.`,
+          "Not sure it's right for your tool? Reply to this email and ask.",
+        ],
+        cta: "Pay for your review",
+      }),
+    },
+    {
+      afterHours: 96,
+      copy: () => ({
+        subject: "Should we close your review request?",
+        heading: "Last reminder",
+        paragraphs: [
+          "We haven't heard back, so this is the last reminder we'll send. If the timing is wrong, no problem: you can still use the link below when you're ready.",
+        ],
+        cta: "Pay for your review",
       }),
     },
   ],

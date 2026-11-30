@@ -140,7 +140,8 @@ export async function POST(req: NextRequest) {
       if (deal?.id) {
         const updated = await updateScopeLock(deal.id, {
           stage: stageLabel,
-          ...(paymentType === "deposit" ? { depositPaidAt: paidAt } : {}),
+          // The first payment on the deal. For a review, that is the only one.
+          ...(paymentType === "deposit" || paymentType === "full" ? { depositPaidAt: paidAt } : {}),
           ...(paymentType === "balance" ? { deliveredAt: paidAt } : {}),
         });
         if (!updated) return retry();

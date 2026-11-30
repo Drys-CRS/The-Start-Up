@@ -13,12 +13,12 @@ export default async function AdminDeals() {
   return (
     <>
       <p className="text-sm text-slate-500 dark:text-slate-400">
-        Every Build Plan, newest first. {deals.length} shown{unsigned ? `, ${unsigned} still unsigned` : ""}.
+        Every Build Plan and Readiness Review, newest first. {deals.length} shown{unsigned ? `, ${unsigned} still unsigned` : ""}.
       </p>
 
       <div className="mt-4">
         {deals.length ? (
-          <Table head={["Submitted", "Ref", "Company", "Email", "Stage", "In stage", "Signed", "Deposit"]}>
+          <Table head={["Submitted", "Ref", "Company", "Email", "Stage", "In stage", "Signed", "First payment"]}>
             {deals.map(d => (
               <tr key={d.id}>
                 <Td className="whitespace-nowrap text-slate-500 dark:text-slate-400">{when(d.created_at)}</Td>
@@ -28,7 +28,7 @@ export default async function AdminDeals() {
                 <Td><Pill tone={stageTone(d.stage)}>{d.stage}</Pill></Td>
                 <Td className="whitespace-nowrap text-slate-500 dark:text-slate-400">{ago(d.stage_changed_at || d.created_at)}</Td>
                 <Td className="whitespace-nowrap">{d.signed_at ? day(d.signed_at) : "—"}</Td>
-                <Td className="whitespace-nowrap">{d.deposit_paid_at ? day(d.deposit_paid_at) : d.amount_usd ? usd(d.amount_usd) : "—"}</Td>
+                <Td className="whitespace-nowrap">{d.deposit_paid_at ? day(d.deposit_paid_at) : d.amount_usd ? `Unpaid, ${usd(d.amount_usd)} agreed` : "—"}</Td>
               </tr>
             ))}
           </Table>

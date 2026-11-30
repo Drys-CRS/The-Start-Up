@@ -5,7 +5,7 @@ import {
 } from "@/lib/monday";
 import { sendFollowUp } from "@/lib/email";
 import { copyFor, dueStep, formatState, type Sequence } from "@/lib/follow-ups";
-import { buildPlanUrl, payUrl, signUrl, unsubscribeUrl, type FollowUpBoard } from "@/lib/links";
+import { buildPlanUrl, dealKind, payUrl, signUrl, unsubscribeUrl, type FollowUpBoard } from "@/lib/links";
 import { findScopeLock, logActivity } from "@/lib/db";
 import { purgeExpiredTokens } from "@/lib/portal-auth";
 
@@ -73,7 +73,14 @@ export async function GET(req: NextRequest) {
     let sequence: Sequence | null = null;
     let enteredAt = 0;
     let ctaUrl = "";
-    if (stage === "New") {
+    if (dealKind(item.texts[SCOPE.tier]) === "review") {
+      // Never the build sequences, whatever stage someone sets on the board.
+      if (stage === "Review Requested") {
+        sequence = "review_unpaid";
+        enteredAt = Date.parse(item.createdAt);
+        ctaUrl = payUrl({ itemId: item.id, email });
+      }
+    } else if (stage === "New") {
       sequence = "plan_unsigned";
       enteredAt = Date.parse(item.createdAt);
       ctaUrl = signUrl({ ref: item.texts[SCOPE.ref] || "", itemId: item.id, email, tierLabel: item.texts[SCOPE.tier] || "" });

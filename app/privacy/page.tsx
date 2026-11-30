@@ -28,12 +28,16 @@ export default function PrivacyPage() {
             you enter (monthly leads, deal value, close rate, response time).
           </li>
           <li>
-            <strong>Homepage tailoring:</strong> the description of your business you type in.
-          </li>
-          <li>
             <strong>Build Plan:</strong> your company and contact name, email address, goals, current bottleneck,
             workflow, required features, integrations, and preferred start date. If you ask us to pre-fill it from your
             website, we read that site’s publicly available text.
+          </li>
+          <li>
+            <strong>Readiness Review:</strong> your company and contact name, email address, type of firm, and what
+            you tell us about the tool: what it does, where it is, what it was built with, who uses it, what kinds of
+            information it holds, and your concerns. We also record when you accepted the terms. During a review we
+            may see information stored in your tool. We use it only to carry out the review. Please don’t enter
+            passwords, keys, or client records in the form.
           </li>
           <li>
             <strong>Agreements:</strong> the name you type to sign, the resulting signature image, and when you signed.
@@ -68,11 +72,11 @@ export default function PrivacyPage() {
 
       <LegalSection title="How we use it">
         <ul>
-          <li>To generate your audit, report, and tailored content.</li>
-          <li>To prepare your Build Plan, proposal, and agreement, and to deliver the project.</li>
+          <li>To generate your audit and report.</li>
+          <li>To prepare your Build Plan, proposal, and agreement, and to deliver your project or review.</li>
           <li>To process payments and send receipts and status updates.</li>
           <li>
-            To send a small number of follow-up reminders about a Build Plan or agreement you started. Every reminder
+            To send a small number of follow-up reminders about a Build Plan, agreement, or review request you started. Every reminder
             includes a link to unsubscribe.
           </li>
           <li>To keep the website secure and improve it.</li>
@@ -90,8 +94,8 @@ export default function PrivacyPage() {
           <li><strong>Microsoft 365</strong> for our support mailbox.</li>
           <li>
             <strong>AI model providers</strong> (currently OpenRouter, Google, and Anthropic through Vercel’s AI
-            Gateway), which process the text you submit to generate reports, tailored content, and Build Plan
-            suggestions.
+            Gateway), which process the text you submit to the free tools and the Build Plan pre-fill to generate
+            reports and suggestions.
           </li>
         </ul>
         <p>

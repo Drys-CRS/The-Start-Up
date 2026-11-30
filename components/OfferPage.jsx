@@ -30,6 +30,7 @@ const staggerItem = (i) => ({
 // Stripe link charges and what the signed PDF says.
 const PROMO = priceFor("promo");
 const ADV = priceFor("advanced");
+const REVIEW = priceFor("review");
 
 const TIERS = {
   sym: "$",
@@ -364,8 +365,8 @@ export default function OfferPage() {
         <motion.div {...reveal} id="pricing" className="mt-16">
           <div className="mb-7">
             <div className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Pricing</div>
-            <h2 className="text-2xl font-semibold tracking-tight">Two ways in. Fixed scope on both.</h2>
-            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">One flat build fee: 30-day build plus 60 days FREE support. Keep it running after with an optional {tiers.sym}{tiers.retainer}/mo retainer, plus third-party tools &amp; subscriptions billed at cost. Both are opt-in at signing. Nothing recurring during your build.</p>
+            <h2 className="text-2xl font-semibold tracking-tight">Three ways in. Fixed price on all of them.</h2>
+            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">The build is one flat fee: 30-day build plus 60 days FREE support. Keep it running after with an optional {tiers.sym}{tiers.retainer}/mo retainer, plus third-party tools &amp; subscriptions billed at cost. Both are opt-in at signing. Nothing recurring during your build.</p>
           </div>
 
           {/* The standard build: full-width feature block */}
@@ -472,6 +473,30 @@ export default function OfferPage() {
                   Book a scoping call <ArrowRight className="h-4 w-4" />
                 </a>
                 <p className="mt-2 text-center text-xs text-slate-400 dark:text-slate-500">We reply within one business day</p>
+              </div>
+            </div>
+          </div>
+
+          {/* For people who already have a tool and need it made safe. */}
+          <div className="mt-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 sm:p-7">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex-1">
+                <h3 className="text-lg font-semibold tracking-tight">{REVIEW.name}: make the tool you have safe</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                  Already built something, with AI, a no-code platform or a developer? We review its security and
+                  reliability in one week, fix the critical problems, and tell you what is left.
+                </p>
+                <div className="mt-4 flex items-baseline gap-2">
+                  <span className="font-mono text-3xl font-semibold tabular-nums">{usd(REVIEW.total)}</span>
+                  <span className="text-sm text-slate-500 dark:text-slate-400">paid upfront</span>
+                </div>
+              </div>
+              <div className="flex-none w-full sm:w-auto">
+                <a href="/readiness-review"
+                  className="flex sm:inline-flex items-center justify-center gap-2 rounded-xl border-2 border-slate-900 dark:border-white px-7 py-3.5 text-sm font-semibold hover:bg-slate-900 hover:text-white dark:hover:bg-white dark:hover:text-slate-900 whitespace-nowrap transition-colors">
+                  See what it covers <ArrowRight className="h-4 w-4" />
+                </a>
+                <p className="mt-2 text-center text-xs text-slate-400 dark:text-slate-500">No call required</p>
               </div>
             </div>
           </div>

@@ -18,7 +18,7 @@ export default function RefundPolicyPage() {
       <LegalSection title="Overview">
         <p>
           This policy explains how cancellations and refunds work for projects with {COMPANY.brand}, a service of{" "}
-          {COMPANY.legalName}. It matches the cancellation terms in the Scope Lock Agreement you sign, and is part of
+          {COMPANY.legalName}. For builds, it matches the cancellation terms in the Scope Lock Agreement you sign. It is part of
           our <Link href="/terms">Terms of Service</Link>.
         </p>
       </LegalSection>
@@ -42,6 +42,13 @@ export default function RefundPolicyPage() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Production Readiness Review">
+        <p>
+          If you cancel before we start the review, you receive a full refund. The review starts when we first use the
+          access you give us. After that, the fee is non-refundable.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Monthly plan">
         <p>
           You can cancel the optional monthly plan at any time by emailing {email}. Cancellation stops charges from
@@ -58,7 +65,7 @@ export default function RefundPolicyPage() {
 
       <LegalSection title="How to request a refund">
         <p>
-          Email {email} with your reference number (it starts with “SL-”) and the email address on your agreement.
+          Email {email} with your reference number (it starts with “SL-” or “RR-”) and the email address you signed up with.
           Approved refunds are returned to your original payment method through Stripe. Banks typically take 5–10
           business days to post them.
         </p>

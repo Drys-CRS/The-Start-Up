@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { dealKind } from "./links";
 
 // Server-only mirror of the funnel into Postgres (Supabase), which backs the admin
 // portal: submissions, the process timeline, payments, and the email log.
@@ -96,6 +97,11 @@ export type ScopeLockInput = {
   startDate?: string | null;
   stage?: string | null;
   mondayItemId?: string | null;
+  vertical?: string | null;
+  // Set here only when the customer accepts the price and terms on submitting,
+  // which is how a review works. A build saves them when it is signed.
+  amountUsd?: number;
+  termsVersion?: string;
   raw?: unknown;
   // Backfilled rows keep their original Monday timestamp instead of "now".
   createdAt?: string | null;
@@ -115,6 +121,10 @@ export async function recordScopeLock(input: ScopeLockInput): Promise<string | n
           company: input.company || null,
           contact: input.contact || null,
           tier: input.tier || null,
+          kind: dealKind(input.tier),
+          ...(input.vertical ? { vertical: input.vertical } : {}),
+          ...(input.amountUsd ? { amount_usd: input.amountUsd } : {}),
+          ...(input.termsVersion ? { terms_version: input.termsVersion } : {}),
           currency: input.currency || "USD",
           goal: input.goal || null,
           bottleneck: input.bottleneck || null,
@@ -144,7 +154,7 @@ export async function findScopeLock(by: { mondayItemId?: string | null; refNo?: 
   const client = db();
   if (!client) return null;
   try {
-    let query = client.from("scope_locks").select("id, ref_no, email, company, tier, stage, monday_item_id, amount_usd").limit(1);
+    let query = client.from("scope_locks").select("id, ref_no, email, company, tier, stage, monday_item_id, amount_usd, delivered_at").limit(1);
     if (by.mondayItemId) query = query.eq("monday_item_id", by.mondayItemId);
     else if (by.refNo) query = query.eq("ref_no", by.refNo);
     else return null;
@@ -333,7 +343,7 @@ export async function updateEmailStatus(opts: {
 
 export type PaymentInput = {
   stripeSessionId: string;
-  kind: string; // deposit | mvp | balance | monthly
+  kind: string; // deposit | mvp | balance | full | monthly
   scopeLockId?: string | null;
   mondayItemId?: string | null;
   amountCents?: number | null;

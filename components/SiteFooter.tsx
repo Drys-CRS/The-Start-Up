@@ -16,13 +16,14 @@ export default function SiteFooter() {
           </p>
           {hasAddress() && <p>{addressOneLine()}</p>}
         </div>
-        <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2" aria-label="Legal">
+        <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2" aria-label="Footer">
           {COMPANY.phone && (
             <a href={`tel:${COMPANY.phoneHref || COMPANY.phone}`} className={link}>
               {COMPANY.phone}
             </a>
           )}
           <a href={`mailto:${COMPANY.supportEmail}`} className={link}>{COMPANY.supportEmail}</a>
+          <Link href="/readiness-review" className={link}>Readiness Review</Link>
           <Link href="/privacy" className={link}>Privacy</Link>
           <Link href="/terms" className={link}>Terms</Link>
           <Link href="/refund-policy" className={link}>Refunds</Link>

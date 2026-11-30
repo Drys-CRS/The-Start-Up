@@ -65,8 +65,9 @@ export async function createCheckoutUrl(
 
   const pct = Math.round((milestone.amount / price.total) * 100);
   const description =
-    `${price.name} package, ${usd(price.total)} total. ` +
-    `This payment is ${pct}% (${milestone.note.toLowerCase()}).`;
+    paymentType === "full"
+      ? "One-week security and reliability review, with critical findings fixed."
+      : `${price.name} package, ${usd(price.total)} total. This payment is ${pct}% (${milestone.note.toLowerCase()}).`;
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
@@ -97,7 +98,7 @@ export async function createCheckoutUrl(
       },
     ],
     success_url: `${SITE_URL}/sign/paid?session_id={CHECKOUT_SESSION_ID}&type=${paymentType}&ref=${encodeURIComponent(record.ref || "")}`,
-    cancel_url: `${SITE_URL}/status`,
+    cancel_url: tier === "review" ? `${SITE_URL}/readiness-review?saved=1#request` : `${SITE_URL}/status`,
   });
 
   return session.url;
