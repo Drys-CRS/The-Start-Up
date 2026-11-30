@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { SCOPE_BOARD_ID, SCOPE, setSimpleColumn, addUpdateToItem, getScopeById } from "@/lib/monday";
 import { track } from "@vercel/analytics/server";
-import { sendStatusEmail, sendTeamAlert } from "@/lib/email";
+import { sendPlanStarted, sendStatusEmail, sendTeamAlert } from "@/lib/email";
 import { mondayBoardUrl } from "@/lib/links";
+import {
+  PLAN_PURPOSE, dealForPlan, hasPaymentProblem, invoiceSubscriptionId, isLive, planName, plansForDeal,
+  recordPlanInvoice, syncPlanFromStripe, type PlanRow,
+} from "@/lib/managed-plans";
+import { SITE_URL } from "@/lib/site";
 import { dbConfigured, findScopeLock, logActivity, recordPayment, updateScopeLock } from "@/lib/db";
 import { claimEvent, receiveEvent } from "@/lib/billing";
 import type { MilestoneKey } from "@/lib/pricing";
@@ -22,6 +27,159 @@ export const runtime = "nodejs";
 const retry = () => NextResponse.json({ error: "downstream failed" }, { status: 500 });
 const received = () => NextResponse.json({ received: true });
 
+const usdCents = (cents: number) => `$${(cents / 100).toLocaleString("en-US")}`;
+
+// Everything after a plan starts: renewals, failed payments, cancellations.
+async function handlePlanEvent(event: Stripe.Event) {
+  const seen = await receiveEvent(event);
+  if (!seen.ok) return retry();
+  if (seen.processed) return received();
+
+  const object: any = event.data.object;
+  const subscriptionId = event.type.startsWith("invoice.") ? invoiceSubscriptionId(object) : object.id;
+
+  let plan: PlanRow | null = null;
+  let deal: Awaited<ReturnType<typeof dealForPlan>> = null;
+  let paid = 0;
+  try {
+    plan = subscriptionId ? await syncPlanFromStripe(subscriptionId) : null;
+    if (plan) {
+      deal = await dealForPlan(plan);
+      if (event.type === "invoice.paid") paid = await recordPlanInvoice(object, plan, deal?.monday_item_id || null);
+    }
+  } catch (e) {
+    console.error("stripe webhook: plan event failed", event.type, event.id, e);
+    return retry();
+  }
+
+  const claim = await claimEvent(event.id);
+  if (!claim.ok) return retry();
+  if (!claim.claimed || !plan) return received();
+
+  const before: any = (event.data as any).previous_attributes || {};
+  const name = planName(plan.tier);
+  let note = "";
+  let alert = "";
+
+  if (event.type === "invoice.paid" && paid) {
+    note = `${name} plan payment received (${usdCents(paid)})`;
+  } else if (event.type === "invoice.payment_failed") {
+    note = `${name} plan payment failed`;
+    alert = "A plan payment failed";
+  } else if (event.type === "customer.subscription.deleted") {
+    note = `${name} plan ended`;
+    alert = "A plan has ended";
+  } else if (
+    event.type === "customer.subscription.updated" &&
+    plan.cancel_at_period_end &&
+    ("cancel_at_period_end" in before || "cancel_at" in before)
+  ) {
+    note = `${name} plan set to end`;
+    alert = "A plan is set to end";
+  }
+
+  try {
+    if (note) {
+      await logActivity({
+        kind: "plan",
+        scopeLockId: plan.scope_lock_id,
+        body: note,
+        data: { subscription: plan.stripe_subscription_id, status: plan.status },
+      });
+    }
+    if (alert) {
+      await sendTeamAlert({
+        subject: `${alert}: ${deal?.company || plan.email}`,
+        heading: alert,
+        ref: deal?.ref_no,
+        rows: [
+          ["Client", deal?.company],
+          ["Email", deal?.email || plan.email],
+          ["Plan", `${name}, ${usdCents(plan.amount_cents)} a month`],
+          ["Stripe status", plan.status],
+          ["Paid up to", plan.current_period_end?.slice(0, 10)],
+          ["What to do", hasPaymentProblem(plan) ? "They can update their card in the portal." : null],
+          ["Reference", deal?.ref_no],
+        ],
+        link: { label: "Open plans", url: `${SITE_URL}/admin/plans` },
+      });
+    }
+  } catch (e) {
+    console.error("plan side-effect failed", e);
+  }
+  return received();
+}
+
+// A plan bought through checkout. This sends the welcome. The payment itself is
+// recorded from its invoice, in handlePlanEvent.
+async function handlePlanCheckout(event: Stripe.Event, session: Stripe.Checkout.Session) {
+  const subscriptionId =
+    typeof session.subscription === "string" ? session.subscription : session.subscription?.id || "";
+
+  let plan: PlanRow | null = null;
+  let others: PlanRow[] = [];
+  try {
+    plan = subscriptionId ? await syncPlanFromStripe(subscriptionId) : null;
+    if (!plan) throw new Error(`no plan for session ${session.id}`);
+    others = (await plansForDeal(plan.scope_lock_id)).filter(p => p.id !== plan!.id && isLive(p));
+  } catch (e) {
+    console.error("stripe webhook: plan checkout failed", session.id, e);
+    return retry();
+  }
+
+  const claim = await claimEvent(event.id);
+  if (!claim.ok) return retry();
+  if (!claim.claimed) return received();
+
+  const deal = await dealForPlan(plan);
+  const price = usdCents(plan.amount_cents);
+  try {
+    await logActivity({
+      kind: "plan",
+      scopeLockId: plan.scope_lock_id,
+      actor: "customer",
+      body: `Started the ${planName(plan.tier)} plan (${price} a month)`,
+      data: { subscription: plan.stripe_subscription_id, session: session.id },
+    });
+    await Promise.allSettled([
+      sendPlanStarted({
+        to: deal?.email || plan.email,
+        planName: planName(plan.tier),
+        amountCents: plan.amount_cents,
+        minTermEndsAt: plan.min_term_ends_at,
+        ref: deal?.ref_no || "",
+      }),
+      deal?.monday_item_id
+        ? addUpdateToItem(
+            deal.monday_item_id,
+            `<strong>Managed Systems plan started</strong><br>${planName(plan.tier)}, ${price} a month`,
+          )
+        : Promise.resolve(null),
+      sendTeamAlert({
+        // Never refunded automatically: which one to keep is a person's call.
+        subject: others.length
+          ? `ACTION NEEDED: ${deal?.company || plan.email} now has ${others.length + 1} live plans`
+          : `Plan started: ${deal?.company || plan.email}`,
+        heading: others.length ? "This client is being charged for more than one plan" : "A client started a plan",
+        ref: deal?.ref_no,
+        rows: [
+          ["Client", deal?.company],
+          ["Email", deal?.email || plan.email],
+          ["Plan", `${planName(plan.tier)}, ${price} a month`],
+          ["Other live plans", others.map(o => o.stripe_subscription_id).join(", ")],
+          ["What to do", others.length ? "Cancel and refund the extra one in Stripe." : null],
+          ["Reference", deal?.ref_no],
+        ],
+        link: { label: "Open plans", url: `${SITE_URL}/admin/plans` },
+      }),
+      track("Managed Plan Started", { tier: plan.tier }),
+    ]);
+  } catch (e) {
+    console.error("plan checkout side-effect failed", e);
+  }
+  return received();
+}
+
 export async function POST(req: NextRequest) {
   // Lazy-init: constructing Stripe at module scope breaks `next build` when
   // STRIPE_SECRET_KEY isn't present at build time (fresh clone / preview env).
@@ -38,6 +196,16 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: `Bad signature: ${msg}` }, { status: 400 });
+  }
+
+  if (
+    event.type === "invoice.paid" ||
+    event.type === "invoice.payment_failed" ||
+    event.type === "customer.subscription.created" ||
+    event.type === "customer.subscription.updated" ||
+    event.type === "customer.subscription.deleted"
+  ) {
+    return handlePlanEvent(event);
   }
 
   if (event.type === "checkout.session.completed") {
@@ -58,7 +226,11 @@ export async function POST(req: NextRequest) {
     if (!seen.ok) return retry();
     if (seen.processed) return received();
 
-    // The optional monthly plan is a subscription checkout, not a build milestone.
+    if (session.mode === "subscription" && session.metadata?.purpose === PLAN_PURPOSE) {
+      return handlePlanCheckout(event, session);
+    }
+
+    // The optional $150 support plan is a subscription checkout, not a build milestone.
     // Without this guard it falls through as a "deposit" and marks the Scope Lock
     // "Deposit Paid" even though no deposit was paid.
     if (session.mode === "subscription") {

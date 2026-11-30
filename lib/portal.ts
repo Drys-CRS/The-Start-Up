@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { PLAN_FIELDS, type PlanRow } from "./managed-plans";
 
 // Read queries behind the admin portal. Separate from lib/db.ts (which is the
 // write-through path used by the funnel) because these run at request time inside
@@ -177,6 +178,24 @@ export async function listDeals(limit = 200): Promise<DealRow[]> {
   return (data || []) as unknown as DealRow[];
 }
 
+// ── Managed Systems plans ───────────────────────────────────────────────────
+
+export type PlanListRow = PlanRow & { refNo: string | null; company: string | null };
+
+export async function listPlans(limit = 500): Promise<PlanListRow[]> {
+  const { data, error } = await client()
+    .from("managed_plans")
+    .select(`${PLAN_FIELDS}, scope_locks(ref_no, company)`)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return ((data || []) as any[]).map(({ scope_locks, ...plan }) => ({
+    ...plan,
+    refNo: scope_locks?.ref_no || null,
+    company: scope_locks?.company || null,
+  }));
+}
+
 export type EmailRow = {
   id: string;
   created_at: string;
@@ -202,6 +221,7 @@ export type PaymentRow = {
   status: string | null;
   customer_email: string | null;
   stripe_session_id: string | null;
+  stripe_invoice_id: string | null;
 };
 
 export type DealDetail = {
@@ -229,7 +249,7 @@ export async function getDeal(refNo: string): Promise<DealDetail | null> {
     client().from("emails").select(EMAIL_FIELDS).eq("scope_lock_id", dealId).order("created_at", { ascending: false }),
     client()
       .from("payments")
-      .select("id, created_at, kind, amount_cents, currency, status, customer_email, stripe_session_id")
+      .select("id, created_at, kind, amount_cents, currency, status, customer_email, stripe_session_id, stripe_invoice_id")
       .eq("scope_lock_id", dealId)
       .order("created_at", { ascending: false }),
   ]);

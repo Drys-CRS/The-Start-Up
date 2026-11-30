@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle, Circle, Loader2, LogOut, Mail, PenLine, Send } from "lucide-react";
+import PortalPlan, { type PortalPlanData, type PortalPlanOffers } from "@/components/PortalPlan";
 
 const TEAL = "#14b8a6";
 
@@ -12,6 +13,8 @@ type Milestones = {
 };
 
 type Portal = {
+  plan: PortalPlanData | null;
+  planOffers: PortalPlanOffers | null;
   signedInAs: string;
   projects: { ref: string; company: string; stage: string }[];
   ref: string;
@@ -47,6 +50,7 @@ const PAYMENT_LABEL: Record<string, string> = {
   balance: "Final balance",
   full: "Readiness Review",
   monthly: "Monthly support plan",
+  plan: "Managed Systems plan",
 };
 
 const money = (cents: number | null, currency: string) =>
@@ -346,6 +350,16 @@ export default function CustomerPortal() {
             </a>
           )}
         </div>
+
+        {/* Keyed by project, so a choice made on one never carries to another. */}
+        <PortalPlan
+          key={data.ref}
+          refNo={data.ref}
+          plan={data.plan}
+          offers={data.planOffers}
+          card={card}
+          sectionTitle={sectionTitle}
+        />
 
         {/* Milestones */}
         <div style={{ ...card, marginTop: "1rem" }}>

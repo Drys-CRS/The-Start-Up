@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getScopeStatus } from "@/lib/monday";
 import { getCustomerBundle, listDealsForEmail } from "@/lib/db";
-import { REVIEW_STAGES, STAGE_ORDER, isDepositPaid, isSignable, paymentDue, stageMeta } from "@/lib/status";
+import { REVIEW_STAGES, STAGE_ORDER, isDelivered, isDepositPaid, isSignable, paymentDue, stageMeta } from "@/lib/status";
 import { dealKind, payUrl, signUrl, tierName } from "@/lib/links";
+import { canCancel, hasPaymentProblem, isLive, planName, plansForDeal, type PlanRow } from "@/lib/managed-plans";
+import { BUSINESS_HOURS, PLANS, PLANS_ON_SALE, PLAN_MIN_MONTHS } from "@/lib/pricing";
 import { rateLimit } from "@/lib/rate-limit";
 import { PORTAL_COOKIE, readSession } from "@/lib/portal-auth";
 
@@ -87,8 +89,49 @@ export async function POST(req: NextRequest) {
     };
   }
 
+  // Their plan, or the plans they can choose from. If plans can't be read we
+  // show neither: offering one to somebody who already pays for one is worse.
+  let plan: PlanRow | null = null;
+  let plansRead = false;
+  if (deal) {
+    try {
+      plan = (await plansForDeal(deal.id)).find(isLive) || null;
+      plansRead = true;
+    } catch (e) {
+      console.error("[portal] could not read plans:", e);
+    }
+  }
+  // Only with a live stage from Monday, which is what checkout will check.
+  const offerPlans = PLANS_ON_SALE && plansRead && !plan && !!record && isDelivered(stage);
+
   return NextResponse.json({
     ok: true,
+    plan: plan && {
+      name: planName(plan.tier),
+      amountCents: plan.amount_cents,
+      periodEnd: plan.current_period_end,
+      ending: plan.cancel_at_period_end,
+      minTermEndsAt: plan.min_term_ends_at,
+      canCancel: canCancel(plan),
+      paymentProblem: hasPaymentProblem(plan),
+    },
+    planOffers: offerPlans
+      ? {
+          minMonths: PLAN_MIN_MONTHS,
+          businessHours: BUSINESS_HOURS.label,
+          plans: Object.entries(PLANS).map(([key, p]) => ({
+            key,
+            name: p.name,
+            monthlyUsd: p.monthlyUsd,
+            points: [
+              "Hosting, security updates and backups",
+              `${p.improvementsPerMonth} improvements a month`,
+              p.responseLabel,
+              ...(p.quarterlyRoadmap ? ["A roadmap every quarter"] : []),
+            ],
+          })),
+        }
+      : null,
     signedInAs: email,
     projects: deals.map(d => ({ ref: d.ref_no, company: d.company || "", stage: d.stage || "" })),
     ref: refNo,

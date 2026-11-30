@@ -1,6 +1,6 @@
 import { Resend } from "resend";
 import { isReviewStage, stageMeta } from "./status";
-import { priceFor, usd } from "./pricing";
+import { BUSINESS_HOURS, PLANS, PLAN_MIN_MONTHS, priceFor, usd } from "./pricing";
 import { statusUrl, tierKey } from "./links";
 import { SITE_URL } from "./site";
 import { COMPANY, DIVISION_OF } from "./company";
@@ -373,6 +373,71 @@ export function reviewConfirmationHtml(opts: { company: string; ref: string; pay
     button("Pay for your review", opts.payUrl) +
     `<p style="margin:18px 0 0;font-size:12px;line-height:1.6;color:${LIGHT};">After you pay, we email you within one business day to arrange access. ` +
     `Please don't send passwords or keys by email. Check progress anytime in <a href="${escapeHtml(statusUrl(opts.ref))}" style="color:${TEAL};">your portal</a>.</p>`;
+
+  return shell(body);
+}
+
+// ── Customer: Managed Systems plans ──────────────────────────────────────────
+
+/** Invites a client to choose a plan. The choice, the terms and the payment all
+ *  happen in the portal, after they sign in. */
+export async function sendPlanOffer(opts: { to: string; company: string; ref: string }): Promise<boolean> {
+  return send({
+    to: opts.to,
+    subject: "Keep your system secure and running",
+    html: planOfferHtml(opts),
+    replyTo: TEAM_TO || undefined,
+    template: "plan_offer",
+    ref: opts.ref,
+  });
+}
+
+export function planOfferHtml(opts: { company: string; ref: string }): string {
+  const forCompany = opts.company ? ` for ${opts.company}` : "";
+  const body =
+    eyebrow("Managed Systems") +
+    heading("Keep your system secure and running") +
+    paragraph(
+      `The work${forCompany} is delivered. With a monthly plan we host your system, keep it patched and backed up, and keep improving it.`,
+    ) +
+    Object.values(PLANS)
+      .map(p =>
+        paragraph(`${p.name}, ${usd(p.monthlyUsd)} a month: ${p.improvementsPerMonth} improvements a month. ${p.responseLabel}.`),
+      )
+      .join("") +
+    paragraph(`There is a ${PLAN_MIN_MONTHS}-month minimum, then it continues month to month until you cancel.`) +
+    button("Choose a plan", statusUrl(opts.ref)) +
+    `<p style="margin:18px 0 0;font-size:12px;line-height:1.6;color:${LIGHT};">The button opens your portal, where you sign in with an emailed link. ` +
+    `Reply times count business hours only: ${escapeHtml(BUSINESS_HOURS.label)}.</p>`;
+
+  return shell(body);
+}
+
+type PlanStarted = { planName: string; amountCents: number; minTermEndsAt: string | null; ref: string };
+
+export async function sendPlanStarted(opts: PlanStarted & { to: string }): Promise<boolean> {
+  return send({
+    to: opts.to,
+    subject: `Your ${opts.planName} plan has started`,
+    html: planStartedHtml(opts),
+    replyTo: TEAM_TO || undefined,
+    template: "plan_started",
+    ref: opts.ref,
+  });
+}
+
+export function planStartedHtml(opts: PlanStarted): string {
+  const until = opts.minTermEndsAt
+    ? new Date(opts.minTermEndsAt).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    : "";
+  const body =
+    eyebrow("Managed Systems") +
+    heading(`Your ${opts.planName} plan has started`) +
+    paragraph(`Your card is charged ${usd(opts.amountCents / 100)} every month until you cancel. Stripe emails you a receipt each time.`) +
+    (until ? paragraph(`Your minimum term ends on ${until}. From then on you can cancel anytime in your portal.`) : "") +
+    paragraph("Use your portal to see your plan or update your card.") +
+    button("Open my portal", statusUrl(opts.ref)) +
+    `<p style="margin:18px 0 0;font-size:12px;line-height:1.6;color:${LIGHT};">Our hours: ${escapeHtml(BUSINESS_HOURS.label)}.</p>`;
 
   return shell(body);
 }

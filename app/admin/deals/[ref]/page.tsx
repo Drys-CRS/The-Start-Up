@@ -4,6 +4,9 @@ import { getDeal, portalConfigured } from "@/lib/portal";
 import DealActions from "./DealActions";
 import { mondayBoardUrl, tierName } from "@/lib/links";
 import { SCOPE_BOARD_ID } from "@/lib/monday";
+import { isLive, planName, plansForDeal } from "@/lib/managed-plans";
+import { PLANS_ON_SALE } from "@/lib/pricing";
+import { isDelivered } from "@/lib/status";
 import {
   Empty, NotConfigured, Pill, Section, Table, Td,
   day, money, stageTone, statusTone, usd, when,
@@ -39,6 +42,8 @@ export default async function AdminDeal({ params }: { params: { ref: string } })
   if (!detail) notFound();
 
   const { deal, timeline, emails, payments } = detail;
+  const plans = await plansForDeal(deal.id);
+  const livePlan = plans.find(isLive);
   const isReview = deal.kind === "review";
   const paidCents = payments.reduce((sum, p) => sum + (p.amount_cents || 0), 0);
 
@@ -72,7 +77,25 @@ export default async function AdminDeal({ params }: { params: { ref: string } })
         <Fact label="Agreed total" value={usd(deal.amount_usd)} />
       </div>
 
-      <DealActions refNo={deal.ref_no} kind={deal.kind} stage={deal.stage} email={deal.email} />
+      <DealActions refNo={deal.ref_no} kind={deal.kind} stage={deal.stage} email={deal.email}
+        canOfferPlan={PLANS_ON_SALE && !livePlan && isDelivered(deal.stage)} />
+
+      {plans.length ? (
+        <Section title="Plan">
+          <Table head={["Plan", "Charged", "Status", "Started", "Paid up to", "Minimum term ends"]}>
+            {plans.map(p => (
+              <tr key={p.id}>
+                <Td className="font-medium text-slate-900 dark:text-white">{planName(p.tier)}</Td>
+                <Td>{money(p.amount_cents, p.currency)} a month</Td>
+                <Td><Pill tone={p.status === "active" ? "good" : isLive(p) ? "warn" : "info"}>{p.cancel_at_period_end ? "ending" : p.status}</Pill></Td>
+                <Td>{day(p.started_at)}</Td>
+                <Td>{day(p.current_period_end)}</Td>
+                <Td>{day(p.min_term_ends_at)}</Td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
+      ) : null}
 
       <Section title="Their answers">
         <div className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
@@ -127,14 +150,14 @@ export default async function AdminDeal({ params }: { params: { ref: string } })
 
       <Section title="Payments">
         {payments.length ? (
-          <Table head={["When", "Type", "Amount", "Status", "Stripe session"]}>
+          <Table head={["When", "Type", "Amount", "Status", "Stripe reference"]}>
             {payments.map(p => (
               <tr key={p.id}>
                 <Td className="whitespace-nowrap text-slate-500 dark:text-slate-400">{when(p.created_at)}</Td>
                 <Td><Pill>{p.kind}</Pill></Td>
                 <Td className="whitespace-nowrap font-medium text-slate-900 dark:text-white">{money(p.amount_cents, p.currency || "usd")}</Td>
                 <Td>{p.status}</Td>
-                <Td className="font-mono text-xs text-slate-500 dark:text-slate-400">{p.stripe_session_id}</Td>
+                <Td className="font-mono text-xs text-slate-500 dark:text-slate-400">{p.stripe_session_id || p.stripe_invoice_id}</Td>
               </tr>
             ))}
           </Table>

@@ -389,14 +389,14 @@ export const supabase = db;
  */
 export async function listDealsForEmail(
   email: string,
-): Promise<{ ref_no: string; company: string | null; stage: string | null; created_at: string }[]> {
+): Promise<{ id: string; ref_no: string; company: string | null; stage: string | null; created_at: string }[]> {
   const client = db();
   const address = (email || "").trim().toLowerCase();
   if (!client || !address) return [];
   try {
     const { data, error } = await client
       .from("scope_locks")
-      .select("ref_no, company, stage, created_at")
+      .select("id, ref_no, company, stage, created_at")
       .eq("email_lc", address)
       .order("created_at", { ascending: false });
     if (error) {

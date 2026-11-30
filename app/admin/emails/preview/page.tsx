@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { adminLinkHtml, portalLinkHtml, reviewConfirmationHtml, statusHtml } from "@/lib/email";
+import { adminLinkHtml, planOfferHtml, planStartedHtml, portalLinkHtml, reviewConfirmationHtml, statusHtml } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Email design" };
@@ -41,6 +41,18 @@ const SAMPLES: { name: string; subject: string; note: string; html: string }[] =
     subject: "Your review update",
     note: "Sent when a review is paid for.",
     html: statusHtml({ stageLabel: "Review Paid", ref: "RR-12345678" }),
+  },
+  {
+    name: "Plan offer",
+    subject: "Keep your system secure and running",
+    note: "Sent from a delivered deal, to invite the client to choose a plan.",
+    html: planOfferHtml({ company: "Example Firm", ref: "SL-12345678" }),
+  },
+  {
+    name: "Plan started",
+    subject: "Your Managed plan has started",
+    note: "Sent when a client starts a plan.",
+    html: planStartedHtml({ planName: "Managed", amountCents: 75000, minTermEndsAt: "2027-03-01T12:00:00Z", ref: "SL-12345678" }),
   },
 ];
 

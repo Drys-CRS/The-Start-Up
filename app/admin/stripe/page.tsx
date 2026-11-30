@@ -1,6 +1,5 @@
 import { auditStripe, WEBHOOK_PATH } from "@/lib/stripe-admin";
-import { priceFor, type TierKey } from "@/lib/pricing";
-import { usd } from "@/lib/pricing";
+import { PLANS, PLANS_ON_SALE, priceFor, usd, type TierKey } from "@/lib/pricing";
 import { Empty, NotConfigured, Pill, Table, Td } from "../ui";
 import StripeActions from "./StripeActions";
 import DescriptionFixer from "./DescriptionFixer";
@@ -48,6 +47,15 @@ export default async function AdminStripe() {
               </tr>
             );
           })}
+          {Object.values(PLANS).map(p => (
+            <tr key={p.name}>
+              <Td className="text-slate-900 dark:text-white">{p.name} plan</Td>
+              <Td className="font-mono">{usd(p.monthlyUsd)}</Td>
+              <Td className="text-slate-500 dark:text-slate-400">
+                Monthly{PLANS_ON_SALE ? "" : ", not on sale yet"}
+              </Td>
+            </tr>
+          ))}
         </Table>
       </Section>
 
@@ -96,7 +104,7 @@ export default async function AdminStripe() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Pill tone={w.problem ? "warn" : "good"}>{w.problem ? "Check this" : "OK"}</Pill>
                   <span className="break-all font-mono text-xs text-slate-700 dark:text-slate-200">{w.url}</span>
-                  <span className="text-[11px] text-slate-400 dark:text-slate-500">{w.events} events</span>
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500">{w.events} events{w.apiVersion ? `, API ${w.apiVersion}` : ""}</span>
                 </div>
                 {w.problem && (
                   <p className="mt-1 text-xs leading-relaxed text-amber-700 dark:text-amber-400">{w.problem}</p>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { emailPlanOffer } from "../../plans/actions";
 import { stagesFor } from "@/lib/status";
 import type { DealKind } from "@/lib/pricing";
 import { addNote, changeStage, replyToCustomer, resendConfirmation, type ActionResult } from "../../actions";
@@ -16,7 +17,13 @@ const primary =
 const secondary =
   "inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-50 transition-colors";
 
-export default function DealActions({ refNo, kind, stage, email }: { refNo: string; kind: DealKind; stage: string; email: string }) {
+export default function DealActions({ refNo, kind, stage, email, canOfferPlan }: {
+  refNo: string;
+  kind: DealKind;
+  stage: string;
+  email: string;
+  canOfferPlan: boolean;
+}) {
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
   const [reply, setReply] = useState("");
@@ -99,6 +106,11 @@ export default function DealActions({ refNo, kind, stage, email }: { refNo: stri
             <button onClick={() => run(() => resendConfirmation(refNo))} disabled={pending} className={secondary}>
               Re-send confirmation email
             </button>
+            {canOfferPlan && (
+              <button onClick={() => run(() => emailPlanOffer(refNo))} disabled={pending} className={secondary}>
+                Email plan offer
+              </button>
+            )}
           </div>
         </div>
       </div>

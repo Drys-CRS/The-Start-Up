@@ -44,11 +44,24 @@ export type AccountIdentity = {
 export const WEBHOOK_PATH = "/api/stripe-webhook";
 const WEBHOOK_PATHS = [WEBHOOK_PATH, "/api/webhook"];
 
+/** Every event the handler acts on. Without the last five, a plan can renew,
+ *  fail or be cancelled and we would never know. */
+export const REQUIRED_EVENTS = [
+  "checkout.session.completed",
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+  "invoice.paid",
+  "invoice.payment_failed",
+];
+
 export type WebhookEndpoint = {
   id: string;
   url: string;
   status: string;
   events: number;
+  /** The API version its events are sent in. */
+  apiVersion: string | null;
   /** Null when it looks right; otherwise what is wrong with it. */
   problem: string | null;
 };
@@ -71,7 +84,7 @@ export type Audit = {
  * right path works from any of our domains, but one pointed at the site root
  * gets a 308 and Stripe does not follow redirects.
  */
-function webhookProblem(url: string): string | null {
+function webhookProblem(url: string, events: string[]): string | null {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -82,6 +95,8 @@ function webhookProblem(url: string): string | null {
   if (!WEBHOOK_PATHS.includes(parsed.pathname.replace(/\/$/, ""))) {
     return `Points at ${parsed.pathname || "/"}, which is not the handler. It should be ${WEBHOOK_PATH}, and the site root answers a POST with a redirect rather than a 2xx.`;
   }
+  const missing = events.includes("*") ? [] : REQUIRED_EVENTS.filter(e => !events.includes(e));
+  if (missing.length) return `Not sending: ${missing.join(", ")}. Add them to this endpoint in Stripe.`;
   return null;
 }
 
@@ -197,7 +212,8 @@ export async function auditStripe(): Promise<Audit> {
         url: hook.url,
         status: hook.status || "unknown",
         events: hook.enabled_events?.length ?? 0,
-        problem: hook.status !== "enabled" ? `Status is "${hook.status}".` : webhookProblem(hook.url),
+        apiVersion: hook.api_version || null,
+        problem: hook.status !== "enabled" ? `Status is "${hook.status}".` : webhookProblem(hook.url, hook.enabled_events || []),
       });
     }
   } catch (e) {

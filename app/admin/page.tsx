@@ -9,6 +9,7 @@ const KIND_LABEL: Record<string, string> = {
   submitted: "Submitted",
   emailed: "Emailed",
   signed: "Signed",
+  plan: "Plan",
   payment: "Payment",
   follow_up: "Follow-up",
   update_request: "Update request",

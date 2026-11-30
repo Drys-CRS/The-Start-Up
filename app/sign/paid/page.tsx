@@ -41,6 +41,15 @@ const COPY: Record<string, Copy> = {
     ],
     link: "Track your review",
   },
+  plan: {
+    title: "Your Plan Has Started",
+    body: "Your payment is confirmed and your plan is active. We've emailed you the details.",
+    steps: [
+      "Stripe emails you a receipt every month.",
+      "Use your portal to see your plan or update your card.",
+    ],
+    link: "Open your portal",
+  },
   monthly: {
     title: "Monthly Support Is Set Up",
     body: "Nothing has been charged today. Your first charge is on the date shown at checkout.",
