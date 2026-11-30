@@ -35,7 +35,7 @@ export default async function AdminStripe() {
           Built from lib/pricing when the customer clicks, so this is both the advertised price and the charged
           price. Nothing here is a Stripe object that can drift.
         </p>
-        <Table head={["Tier", "Total", "Schedule", "Discount"]}>
+        <Table head={["Tier", "Total", "Schedule"]}>
           {TIERS.map(t => {
             const p = priceFor(t);
             return (
@@ -45,7 +45,6 @@ export default async function AdminStripe() {
                 <Td className="font-mono text-slate-500 dark:text-slate-400">
                   {p.schedule.map(m => usd(m.amount)).join(" + ")}
                 </Td>
-                <Td>{p.early ? <Pill tone="good">$500 off</Pill> : <Pill>full rate</Pill>}</Td>
               </tr>
             );
           })}
@@ -153,9 +152,9 @@ export default async function AdminStripe() {
         <DescriptionFixer
           products={audit.keptProducts.map(p => ({
             ...p,
-            suggestion: `${priceFor("promo").name} build. ${usd(priceFor("promo").total)} all in, paid ${priceFor("promo")
+            suggestion: `${priceFor("promo").name}. ${usd(priceFor("promo").total)} all in, paid ${priceFor("promo")
               .schedule.map(m => usd(m.amount))
-              .join(" then ")}. 30-day build with 60 days of support included.`,
+              .join(" then ")}. 60 days of support included.`,
           }))}
         />
       </Section>

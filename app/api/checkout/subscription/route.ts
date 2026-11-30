@@ -12,11 +12,9 @@ export async function POST(req: NextRequest) {
   const limited = rateLimit(req, "checkout-subscription", 10, 60_000);
   if (limited) return limited;
 
-  const { toolsMonthlyUsd, email, ref, item } = await req.json().catch(() => ({}));
-
-  if (toolsMonthlyUsd === undefined || toolsMonthlyUsd === null || isNaN(Number(toolsMonthlyUsd)) || Number(toolsMonthlyUsd) < 0) {
-    return NextResponse.json({ error: "toolsMonthlyUsd must be a non-negative number" }, { status: 400 });
-  }
+  // No amount is read from the request. This used to accept a tools figure from
+  // the browser, which let whoever held the link choose what Stripe charged.
+  const { email, ref, item } = await req.json().catch(() => ({}));
 
   // Attach the plan to a verified Scope Lock — never to ids taken from the request.
   const record = await resolveScopeLock({ ref, item, email });
@@ -26,8 +24,6 @@ export async function POST(req: NextRequest) {
       { status: 404 },
     );
   }
-
-  const toolsCents = Math.round(Number(toolsMonthlyUsd) * 100);
 
   // Redirects use the canonical origin, not the request's Origin header, and the
   // cancel link carries everything the sign page needs to resume payment.
@@ -52,6 +48,7 @@ export async function POST(req: NextRequest) {
 
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
+    payment_method_types: ["card"],
     customer_email: record.email,
     client_reference_id: record.itemId,
     subscription_data: {
@@ -68,19 +65,6 @@ export async function POST(req: NextRequest) {
         },
         quantity: 1,
       },
-      ...(toolsCents > 0
-        ? [
-            {
-              price_data: {
-                currency: "usd",
-                product_data: { name: "Tools & Subscriptions", description: "Estimated monthly cost of all tools and platforms required for your app" },
-                unit_amount: toolsCents,
-                recurring: { interval: "month" as const },
-              },
-              quantity: 1,
-            },
-          ]
-        : []),
     ],
     success_url: `${SITE_URL}/sign/paid?session_id={CHECKOUT_SESSION_ID}&type=monthly&ref=${encodeURIComponent(record.ref)}`,
     cancel_url:  `${SITE_URL}/sign?${signBack.toString()}`,

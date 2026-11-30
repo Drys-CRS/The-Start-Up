@@ -144,7 +144,7 @@ export async function findScopeLock(by: { mondayItemId?: string | null; refNo?: 
   const client = db();
   if (!client) return null;
   try {
-    let query = client.from("scope_locks").select("id, ref_no, email, stage, monday_item_id").limit(1);
+    let query = client.from("scope_locks").select("id, ref_no, email, company, tier, stage, monday_item_id").limit(1);
     if (by.mondayItemId) query = query.eq("monday_item_id", by.mondayItemId);
     else if (by.refNo) query = query.eq("ref_no", by.refNo);
     else return null;

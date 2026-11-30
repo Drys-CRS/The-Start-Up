@@ -9,7 +9,7 @@ import {
 import WordMark from "./WordMark";
 import PipelinePreview from "./PipelinePreview";
 import { getFaqs } from "@/lib/faqs";
-import { ADVANCED, EARLY_OFFER, PROMO_ENDS_LABEL, priceFor, usd } from "@/lib/pricing";
+import { ADVANCED, priceFor, usd } from "@/lib/pricing";
 
 // Fade-and-rise as each section scrolls into view — plays once, doesn't re-trigger on scroll-back.
 // Intentionally inert. Fading every section in on scroll is one of the clearest
@@ -26,8 +26,6 @@ const staggerItem = (i) => ({
   transition: { duration: 0.4, delay: i * 0.08, ease: "easeOut" },
 });
 
-const OFFER_DEADLINE = PROMO_ENDS_LABEL;
-
 // Every figure on this page comes from lib/pricing, which is also what the
 // Stripe link charges and what the signed PDF says.
 const PROMO = priceFor("promo");
@@ -37,7 +35,6 @@ const TIERS = {
   sym: "$",
   offer: {
     total: PROMO.total.toLocaleString("en-US"),
-    was: (PROMO.early ? PROMO.standard : PROMO.list).toLocaleString("en-US"),
     tag: "30-day build · 60 days support FREE",
   },
   retainer: "150", // optional monthly retainer, starts only after the free support period ends
@@ -371,34 +368,22 @@ export default function OfferPage() {
             <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">One flat build fee: 30-day build plus 60 days FREE support. Keep it running after with an optional {tiers.sym}{tiers.retainer}/mo retainer, plus third-party tools &amp; subscriptions billed at cost. Both are opt-in at signing. Nothing recurring during your build.</p>
           </div>
 
-          {/* Limited Time Offer — full-width feature block */}
+          {/* The standard build: full-width feature block */}
           <div className="relative rounded-2xl border-2 border-teal-500 bg-slate-950 text-slate-100 p-7 sm:p-9 shadow-xl mb-5 overflow-hidden">
               <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-3">
                   <span className="rounded-full bg-teal-500 px-3 py-0.5 text-xs font-bold text-slate-950 tracking-wide uppercase">
-                    {PROMO.early ? `${usd(EARLY_OFFER.offUsd)} Off, This Week` : "50% Off Special"}
-                  </span>
-                  <span className="text-xs text-slate-400">
-                    {PROMO.early ? `Sign by ${EARLY_OFFER.deadlineLabel}` : `Ends ${OFFER_DEADLINE}`}
+                    {PROMO.name}
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2">
-                  <span className="font-mono text-2xl text-slate-500 line-through tabular-nums">
-                    {tiers.sym}{tiers.offer.was}
-                  </span>
                   <span className="font-mono text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums text-white">
                     {tiers.sym}{tiers.offer.total}
                   </span>
                   <span className="text-slate-400 text-sm">flat · all-in</span>
                 </div>
                 <p className="mt-2 text-sm text-slate-400">
-                  {PROMO.early && (
-                    <span className="text-teal-400">
-                      {usd(EARLY_OFFER.offUsd)} off the usual {usd(PROMO.standard)} if you sign by{" "}
-                      {EARLY_OFFER.deadlineLabel}.{" "}
-                    </span>
-                  )}
                   Paid in three: {usd(PROMO.deposit)} to start, {usd(PROMO.mvp)} when you approve the MVP plan,{" "}
                   {usd(PROMO.balance)} on delivery.
                 </p>
@@ -436,14 +421,11 @@ export default function OfferPage() {
                     Support, maintenance, and hosting/APIs to keep your system running. Nothing recurring is charged during your build. You opt in when you sign.
                   </p>
                 </div>
-                <p className="mt-3 text-xs text-slate-500 max-w-md">
-                  50% off for a small cohort of case-study partners. Once the October window closes, price returns to full rate.
-                </p>
               </div>
               <div className="flex-none w-full sm:w-auto">
                 <a href="/calculator?step=buildplan"
                   className="flex sm:inline-flex items-center justify-center gap-2 rounded-xl bg-teal-500 px-8 py-4 text-base font-semibold text-slate-950 hover:bg-teal-400 shadow-lg whitespace-nowrap">
-                  Claim this rate <ArrowRight className="h-5 w-5" />
+                  Start your Build <ArrowRight className="h-5 w-5" />
                 </a>
                 <p className="mt-2 text-center text-xs text-slate-500">No call required</p>
               </div>
@@ -451,8 +433,8 @@ export default function OfferPage() {
           </div>
 
           {/* The other job: people who want to keep what they have. Deliberately
-              plainer than the block above, because it is not a discounted
-              impulse buy and it starts with a conversation. */}
+              plainer than the block above, because it starts with a
+              conversation. */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 sm:p-7">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex-1">

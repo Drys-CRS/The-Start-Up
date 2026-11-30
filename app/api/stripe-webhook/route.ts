@@ -76,6 +76,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ received: true });
     }
 
+    // Completed is not the same as paid: a delayed payment method completes
+    // checkout first and settles, or fails, later. Only money that has arrived
+    // may move a deal forward.
+    if (session.payment_status !== "paid") {
+      console.warn("stripe webhook: checkout completed but unpaid", session.id, session.payment_status);
+      return NextResponse.json({ received: true });
+    }
+
     // Map each payment stage to a Monday.com Scope Lock status label
     const STAGE_MAP: Record<string, string> = {
       deposit: "Deposit Paid",   // 10% — planning starts

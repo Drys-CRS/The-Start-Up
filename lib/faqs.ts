@@ -1,20 +1,14 @@
-import { ADVANCED, EARLY_OFFER, PROMO_ENDS_LABEL, earlyLive, priceFor, usd } from "@/lib/pricing";
+import { ADVANCED, priceFor, usd } from "@/lib/pricing";
 
 // Plain-language answers, straight punctuation, no em dashes. Facts here are
-// load-bearing: the prices, the payment milestones and the promo end date must
-// match the sign page, the Stripe products and the agreement, so the money
-// comes from lib/pricing rather than being typed out again here.
-//
-// A function, not a constant: the cost answer changes when the early-signing
-// offer expires, and a module-level array would be built once per server
-// process and then keep quoting a dead discount.
+// load-bearing: the prices and the payment milestones must match the sign page,
+// checkout and the agreement, so the money comes from lib/pricing rather than
+// being typed out again here.
 export function getFaqs() {
-  const p = priceFor("promo");
-  const early = earlyLive("promo");
-  return FAQ_LIST(p, early);
+  return FAQ_LIST(priceFor("promo"));
 }
 
-const FAQ_LIST = (p: ReturnType<typeof priceFor>, early: boolean) => [
+const FAQ_LIST = (p: ReturnType<typeof priceFor>) => [
   {
     q: "Do I have to get on a call?",
     a: "No. The audit runs itself, the scope and price are on this page, and you start by filling in the Build Plan questions and paying the deposit. If you would rather talk it through first, we will happily do that. Nothing here requires it.",
@@ -34,9 +28,7 @@ const FAQ_LIST = (p: ReturnType<typeof priceFor>, early: boolean) => [
   {
     q: "What does it cost?",
     a:
-      (early
-        ? `One build fee of ${usd(p.total)}. That is ${usd(EARLY_OFFER.offUsd)} off the ${usd(p.standard)} half-price rate, for agreements signed on or before ${EARLY_OFFER.deadlineLabel}. After that it goes back to ${usd(p.standard)}.`
-        : `One build fee of ${usd(p.total)}, which is half the standard ${usd(p.list)} rate, and the half-price rate runs until ${PROMO_ENDS_LABEL}.`) +
+      `One build fee of ${usd(p.total)}.` +
       ` A payment plan is included at no extra cost: ${usd(p.deposit)} to start, ${usd(p.mvp)} once you approve the MVP plan, ${usd(p.balance)} on delivery. The fee covers the 30-day build and 60 days of support afterwards. Once the free support ends you can opt in to a $150/month retainer to keep the system maintained, and you pay for any third-party tools at cost. Both are optional and neither is charged during the build.`,
   },
   {

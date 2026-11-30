@@ -24,4 +24,4 @@ export const addressOneLine = (): string => COMPANY.addressLines.join(", ");
 export const hasAddress = (): boolean => COMPANY.addressLines.length > 0;
 
 /** When the legal pages last materially changed. */
-export const LEGAL_UPDATED = "September 14, 2026";
+export const LEGAL_UPDATED = "November 30, 2026";

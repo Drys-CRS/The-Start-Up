@@ -11,25 +11,20 @@ type Stage = "form" | "signing" | "signed" | "paying" | "error";
 const TEAL = "#14b8a6";
 
 const TIER_LABEL: Record<string, string> = {
-  promo:    "Promotional, limited time",
+  promo:    "30-Day Build",
   premium:  "Premium",
   advanced: "Advanced, integration and AI layer",
 };
 
-// Payment structure: 10% deposit now → 80% on MVP plan approval → 10% on delivery.
-// Figures come from lib/pricing, which is also what the Stripe link charges and
+// The payment schedule depends on the tier: builds are 10/80/10, Advanced is
+// 50/50. Figures come from lib/pricing, which is also what the Stripe link charges and
 // what the signed PDF says, so the three cannot drift apart.
 const TIER_KEYS = ["promo", "premium", "advanced"] as const;
 const amountsFor = (tier: string) => {
   const p = priceFor((TIER_KEYS as readonly string[]).includes(tier) ? (tier as TierKey) : "promo");
   return {
     total: usd(p.total),
-    was: usd(p.early ? p.standard : p.list),
     deposit: usd(p.deposit),
-    mvp: usd(p.mvp),
-    balance: usd(p.balance),
-    early: p.early,
-    discounted: p.discounted,
     schedule: p.schedule,
     requiresCall: p.requiresCall,
   };
@@ -49,7 +44,6 @@ export default function SignPage() {
   const [tier,        setTier]        = useState("promo");
   const cur = "USD";
   const [email,       setEmail]       = useState("");
-  const [monthlyTools, setMonthlyTools] = useState<number | null>(null);
   const [monthlyOptIn, setMonthlyOptIn] = useState(false);
 
   const [name,   setName]   = useState("");
@@ -66,8 +60,6 @@ export default function SignPage() {
     setItem(p.get("item") || "");
     setTier(p.get("t")    || "promo");
     setEmail(p.get("e")   || "");
-    const mt = p.get("mtools");
-    if (mt && !isNaN(Number(mt))) setMonthlyTools(Number(mt));
   }, []);
 
   // The signature is drawn onto white paper rather than onto the page.
@@ -168,7 +160,7 @@ export default function SignPage() {
     const res = await fetch("/api/checkout/subscription", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ toolsMonthlyUsd: monthlyTools ?? 0, email, ref, item }),
+      body: JSON.stringify({ email, ref, item }),
     });
     if (res.ok) {
       const { url } = await res.json();
@@ -181,6 +173,8 @@ export default function SignPage() {
 
   const amountInfo = amountsFor(tier);
   const ai = amountInfo; // shorthand
+  // Matches the trial length set in /api/checkout/subscription.
+  const supportWindow = tier === "premium" ? "120" : "90";
   const canSign    = name.trim().length > 0 && agreed;
 
   // ── Signed success + payment ───────────────────────────────────────────────
@@ -207,21 +201,14 @@ export default function SignPage() {
 
           <div style={{ borderTop: `1.5px solid var(--c-border)`, paddingTop: "1.5rem" }}>
             <h2 style={{ fontSize: 15, fontWeight: 700, color: "var(--c-dark)", margin: "0 0 0.5rem" }}>
-              Pay Your 10% Deposit to Start
+              Pay Your Deposit to Start
             </h2>
             <p style={{ color: "var(--c-mid)", fontSize: 13, margin: "0 0 1rem", lineHeight: 1.5 }}>
-              This secures your start date and kicks off planning. The remaining payments are tied to build milestones.
+              This secures your start date and kicks off planning. What remains is due at the milestones below.
             </p>
 
             {/* Payment milestone breakdown */}
             <div style={{ background: "var(--c-subtle)", borderRadius: 10, padding: "0.85rem 1rem", marginBottom: "1rem" }}>
-              {ai.discounted && ai.early && (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
-                  padding: "0 0 0.5rem", borderBottom: "1px solid var(--c-border)", marginBottom: "0.25rem" }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: TEAL }}>EARLY SIGNING DISCOUNT APPLIED</span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: TEAL }}>{ai.was} → {ai.total}</span>
-                </div>
-              )}
               {ai.schedule.map((row, i) => (
                 <div key={row.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
                   padding: "0.5rem 0", borderBottom: i < ai.schedule.length - 1 ? `1px solid var(--c-border)` : "none" }}>
@@ -238,13 +225,7 @@ export default function SignPage() {
               </div>
             </div>
 
-            {/* Monthly plan opt-in — always visible; tools line added when mtools param present */}
-            {(() => {
-              const monthlyTotal = 150 + (monthlyTools ?? 0);
-              const toolsLine = monthlyTools !== null
-                ? { label: "Tools & Subscriptions", amount: `$${monthlyTools}/mo`, note: "Hosting, APIs, and platform costs based on your scope" }
-                : null;
-              return (
+            {/* Monthly plan opt-in */}
                 <div style={{ border: `1.5px solid ${monthlyOptIn ? TEAL : "var(--c-border)"}`,
                   borderRadius: 10, padding: "0.85rem 1rem", marginBottom: "1rem", transition: "border-color 0.2s" }}>
                   <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
@@ -252,41 +233,25 @@ export default function SignPage() {
                       style={{ marginTop: 3, accentColor: TEAL, width: 15, height: 15, flexShrink: 0 }} />
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: "var(--c-dark)", marginBottom: 2 }}>
-                        Add Ongoing Support &amp; Tools Coverage
+                        Add Ongoing Support
                       </div>
                       <div style={{ fontSize: 12, color: "var(--c-mid)", lineHeight: 1.5 }}>
-                        Keep your system running after your included support period ends. This subscription only starts once your {TIER_LABEL[tier] === "Promotional" ? "90" : "120"}-day support period completes. <strong>Nothing is charged today or during your build.</strong>
+                        Keep your system running after your included support period ends. This subscription only starts {supportWindow} days from now, after your build and included support. <strong>Nothing is charged today or during your build.</strong>
                       </div>
                     </div>
                   </label>
 
                   {monthlyOptIn && (
-                    <div style={{ marginTop: "0.85rem", paddingTop: "0.75rem", borderTop: `1px solid var(--c-border)` }}>
-                      {[
-                        ...(toolsLine ? [toolsLine] : []),
-                        { label: "Ongoing Support", amount: "$150/mo", note: "Priority support, guidance, and maintenance" },
-                      ].map((row, i, arr) => (
-                        <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
-                          padding: "0.45rem 0", borderBottom: i < arr.length - 1 ? `1px solid var(--c-border)` : "none" }}>
-                          <div>
-                            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--c-mid)" }}>{row.label}</span>
-                            <div style={{ fontSize: 11, color: "var(--c-light)", marginTop: 1 }}>{row.note}</div>
-                          </div>
-                          <span style={{ fontSize: 13, fontWeight: 700, color: "var(--c-mid)" }}>{row.amount}</span>
-                        </div>
-                      ))}
-                      <div style={{ display: "flex", justifyContent: "space-between", paddingTop: "0.5rem" }}>
-                        <div>
-                          <span style={{ fontSize: 11, color: "var(--c-light)", fontWeight: 600, display: "block" }}>SUBSCRIPTION TOTAL</span>
-                          <span style={{ fontSize: 10, color: "var(--c-light)" }}>Starts after your {TIER_LABEL[tier] === "Promotional" ? "90" : "120"}-day support ends</span>
-                        </div>
-                        <span style={{ fontSize: 14, fontWeight: 800, color: TEAL }}>${monthlyTotal}/mo</span>
+                    <div style={{ marginTop: "0.85rem", paddingTop: "0.75rem", borderTop: `1px solid var(--c-border)`,
+                      display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <div>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--c-mid)" }}>Ongoing Support</span>
+                        <div style={{ fontSize: 11, color: "var(--c-light)", marginTop: 1 }}>First charge {supportWindow} days from now</div>
                       </div>
+                      <span style={{ fontSize: 14, fontWeight: 800, color: TEAL }}>$150/mo</span>
                     </div>
                   )}
                 </div>
-              );
-            })()}
 
             <button
               onClick={startPayment}
@@ -306,7 +271,7 @@ export default function SignPage() {
               >
                 {stage === "paying"
                   ? <><Loader2 size={17} style={{ animation: "spin 1s linear infinite" }} /> Redirecting…</>
-                  : <><RefreshCw size={17} /> Activate post-support subscription (${150 + (monthlyTools ?? 0)}/mo)</>}
+                  : <><RefreshCw size={17} /> Activate post-support subscription ($150/mo)</>}
               </button>
             )}
 
@@ -363,51 +328,31 @@ export default function SignPage() {
               <div style={{ fontSize: 15, fontWeight: 700, color: "var(--c-dark)" }}>{TIER_LABEL[tier] ?? tier}</div>
             </div>
             <div style={{ textAlign: "right" }}>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 6, justifyContent: "flex-end" }}>
-                <span style={{ fontSize: 13, color: "var(--c-mid)", textDecoration: "line-through" }}>{ai.was}</span>
-                <span style={{ fontSize: 22, fontWeight: 800, color: TEAL }}>{ai.total}</span>
-              </div>
-              <div style={{ fontSize: 11, color: "var(--c-mid)" }}>total investment · 50% off</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: TEAL }}>{ai.total}</div>
+              <div style={{ fontSize: 11, color: "var(--c-mid)" }}>total investment</div>
             </div>
           </div>
           <div style={{ borderTop: `1px solid ${TEAL}30`, paddingTop: 8, display: "flex", gap: 8, justifyContent: "space-between" }}>
-            {[
-              { label: "10% deposit today", value: ai.deposit },
-              { label: "80% on MVP approval", value: ai.mvp },
-              { label: "10% on delivery", value: ai.balance },
-            ].map((s, i) => (
-              <div key={i} style={{ textAlign: "center", flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: i === 0 ? TEAL : "var(--c-mid)" }}>{s.value}</div>
+            {ai.schedule.map((s, i) => (
+              <div key={s.key} style={{ textAlign: "center", flex: 1 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: i === 0 ? TEAL : "var(--c-mid)" }}>{usd(s.amount)}</div>
                 <div style={{ fontSize: 10, color: "var(--c-light)", marginTop: 2 }}>{s.label}</div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Monthly plan preview — always visible; tools line only shown when mtools param present */}
+        {/* Monthly plan preview */}
         <div style={{ background: "var(--c-subtle)", border: `1.5px solid var(--c-border)`,
           borderRadius: 10, padding: "0.85rem 1.25rem", marginBottom: "1.5rem" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
             <RefreshCw size={14} color={TEAL} />
-            <span style={{ fontSize: 12, fontWeight: 700, color: TEAL, letterSpacing: 0.5 }}>OPTIONAL: ONGOING SUPPORT &amp; TOOLS</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: TEAL, letterSpacing: 0.5 }}>OPTIONAL: ONGOING SUPPORT</span>
           </div>
-          {monthlyTools !== null && (
-            <div style={{ display: "flex", justifyContent: "space-between", padding: "0.35rem 0", borderBottom: `1px solid var(--c-border)` }}>
-              <span style={{ fontSize: 12, color: "var(--c-mid)" }}>Tools &amp; Subscriptions</span>
-              <span style={{ fontSize: 12, fontWeight: 600, color: "var(--c-mid)" }}>${monthlyTools}/mo</span>
-            </div>
-          )}
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "0.35rem 0",
-            borderBottom: monthlyTools !== null ? `1px solid var(--c-border)` : "none" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "0.35rem 0" }}>
             <span style={{ fontSize: 12, color: "var(--c-mid)" }}>Ongoing Support</span>
             <span style={{ fontSize: 12, fontWeight: 600, color: "var(--c-mid)" }}>$150/mo</span>
           </div>
-          {monthlyTools !== null && (
-            <div style={{ display: "flex", justifyContent: "space-between", paddingTop: "0.5rem" }}>
-              <span style={{ fontSize: 11, color: "var(--c-light)", fontWeight: 600 }}>MONTHLY TOTAL</span>
-              <span style={{ fontSize: 13, fontWeight: 800, color: TEAL }}>${monthlyTools + 150}/mo</span>
-            </div>
-          )}
           <p style={{ fontSize: 11, color: "var(--c-light)", margin: "0.5rem 0 0", lineHeight: 1.5 }}>
             Optional subscription you can activate after signing. Billing only begins once your included support period ends. Nothing extra is charged today.
           </p>

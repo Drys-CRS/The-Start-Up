@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import OfferPage from "@/components/OfferPage";
 import { getFaqs } from "@/lib/faqs";
-import { EARLY_OFFER, PROMO_ENDS_LABEL, priceFor, usd } from "@/lib/pricing";
+import { priceFor, usd } from "@/lib/pricing";
 import { SITE_URL as siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -85,13 +85,8 @@ function buildJsonLd() {
           name: "30-Day Build",
           price: String(build.total),
           priceCurrency: "USD",
-          availability: "https://schema.org/LimitedAvailability",
-          priceValidUntil: build.early
-            ? new Date(EARLY_OFFER.endsAt).toISOString().slice(0, 10)
-            : "2026-10-31",
-          description: build.early
-            ? `${usd(EARLY_OFFER.offUsd)} off the ${usd(build.standard)} half-price rate for agreements signed on or before ${EARLY_OFFER.deadlineLabel}. One flat build fee covering a 30-day build with 60 days of free support, with a payment plan included: ${usd(build.deposit)} to start, ${usd(build.mvp)} on MVP plan approval, ${usd(build.balance)} on delivery. An optional $150/month retainer and third-party tools are billed separately.`
-            : `50% off special (was ${usd(build.list)}, ends ${PROMO_ENDS_LABEL}). One flat build fee covering a 30-day build with 60 days of free support, with a payment plan included: ${usd(build.deposit)} to start, ${usd(build.mvp)} on MVP plan approval, ${usd(build.balance)} on delivery. An optional $150/month retainer and third-party tools are billed separately.`,
+          availability: "https://schema.org/InStock",
+          description: `One flat build fee covering a 30-day build with 60 days of free support, with a payment plan included: ${usd(build.deposit)} to start, ${usd(build.mvp)} on MVP plan approval, ${usd(build.balance)} on delivery. An optional $150/month retainer and third-party tools are billed separately.`,
         },
       ],
     },
@@ -109,10 +104,6 @@ function buildJsonLd() {
   ],
   };
 }
-
-// Revalidate so the early-signing offer actually expires on a static page
-// instead of staying frozen at whatever was true at build time.
-export const revalidate = 900;
 
 export default function Page() {
   const jsonLd = buildJsonLd();

@@ -305,7 +305,7 @@ Write for a business owner — clear outcomes, no jargon.`,
   },
   {
     name: "post_monthly_estimate",
-    description: "After all add_budget_item calls are done, call this ONCE to sum the monthly tool costs and post a monthly plan estimate to the scope lock. This generates the '?mtools=NNN' URL param the admin needs to add to the sign link so the client sees their monthly commitment before paying the deposit.",
+    description: "After all add_budget_item calls are done, call this ONCE to sum the monthly tool costs and post a monthly plan estimate to the scope lock. This is a record of what the client will pay vendors directly. It does not change what we charge.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -469,9 +469,8 @@ async function executeTool(name: string, args: Record<string, string>): Promise<
     }
 
     case "post_monthly_estimate": {
-      const rawToolsUsd  = parseInt(args.tools_monthly_usd, 10) || 0;
-      // Apply 20% margin — client sees final price only, not the calculation
-      const toolsUsd    = Math.ceil(rawToolsUsd * 1.2);
+      // At cost. The FAQ and the offer page both say so; this used to add 20%.
+      const toolsUsd    = parseInt(args.tools_monthly_usd, 10) || 0;
       const supportUsd  = 150;
       const totalUsd    = toolsUsd + supportUsd;
       const msg =
@@ -481,11 +480,7 @@ async function executeTool(name: string, args: Record<string, string>): Promise<
         `| Tools & Subscriptions | $${toolsUsd}/mo |\n` +
         `| Ongoing Support | $${supportUsd}/mo |\n` +
         `| **Total** | **$${totalUsd}/mo** |\n\n` +
-        `### Tool Breakdown (pre-margin)\n${args.breakdown}\n\n` +
-        `---\n` +
-        `**To surface this on the client's sign page**, append \`&mtools=${toolsUsd}\` to the sign link:\n` +
-        `\`/sign?...&mtools=${toolsUsd}\`\n\n` +
-        `The client will see an opt-in toggle showing $${toolsUsd}/mo tools + $${supportUsd}/mo support = $${totalUsd}/mo total.`;
+        `### Tool Breakdown (at cost)\n${args.breakdown}`;
       await postUpdate(args.scope_lock_item_id, msg);
       return { tools_monthly_usd: toolsUsd, support_monthly_usd: supportUsd, total_monthly_usd: totalUsd };
     }
@@ -743,7 +738,7 @@ REQUIRED SEQUENCE — follow this EXACTLY:
    - Add any third-party API subscriptions from the integrations list (e.g. OpenAI, Twilio, SendGrid, HubSpot, etc.)
    - Add any SaaS tools mentioned in the scope
    - The client is responsible for ALL of these costs — they are NOT included in The Startup's fee
-10. Call post_monthly_estimate — sum ALL monthly costs from the budget items you added and post to the scope lock. This generates the sign-link snippet the admin needs so the client sees their monthly commitment before paying the deposit.
+10. Call post_monthly_estimate — sum ALL monthly costs from the budget items you added and post to the scope lock. It is a record of what the client will pay vendors directly.
 11. Call post_ai_strategy — analyse the scope lock and generate a specific AI growth strategy for THIS business. Cover: which AI agents to build and exactly what they do, intelligent workflow designs with decision trees, predictive intelligence opportunities, recommended AI stack (specific models and APIs), Monday.com AI configuration, phase 2 AI backlog, and quantified expected business impact. Be specific to this client's goals and bottleneck — no generic advice.
 12. Call post_claude_code_prompt IMMEDIATELY after post_ai_strategy — do not defer this. Generate a complete, developer-ready Claude Code prompt the client can copy and paste to start building. It must include: project description, exact tech stack, directory structure, environment variables, data models, API routes, UI pages, integrations, ordered build steps, MVP definition of done, AI agent architecture (for each AI agent identified in the AI strategy: what triggers it, what it does step by step, which AI model/API it calls with example request/response, how it writes back to Monday.com or the app, error handling), AI workflow decision trees in plain text, AI cost controls (rate limiting, token budgets, fallback behaviour), AND a "Progress Tracking — Sync Back to Monday.com" section that gives the build-plan board's board_id, status_col_id, completed_group_id (from step 5), the task item_ids you created in step 6, and the exact Monday.com GraphQL mutation to mark a task Done and move it to Completed Tasks using the MONDAY_API_TOKEN env var — so Claude Code can check tasks off the actual board as it builds them, not just build blind. Write it so a developer can paste it into Claude Code with zero extra context and start immediately.
 13. Call post_plan_summary with a markdown summary: client goal, requirements, MVP scope, post-MVP backlog, AI & growth agent roadmap, timeline overview, and a subscription cost summary from the budget board.

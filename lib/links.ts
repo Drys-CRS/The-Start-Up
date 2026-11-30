@@ -1,9 +1,8 @@
+import type { TierKey } from "./pricing";
 import { SITE_URL } from "./site";
 
 // Absolute, customer-facing URLs used in emails and redirects. Built in one place
 // so the query parameters each page expects never drift between senders.
-
-export type TierKey = "promo" | "premium" | "advanced";
 
 // Map a Scope Lock's stored tier label to its pricing family. Advanced is
 // checked first: its label is the only one a human might also write "premium"

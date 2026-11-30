@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { tierKey } from "./links";
-import { EARLY_OFFER, priceFor, usd, type MilestoneKey, type TierKey } from "./pricing";
+import { priceFor, usd, type MilestoneKey } from "./pricing";
 import { SITE_URL } from "./site";
 
 // Checkout is built from lib/pricing at the moment someone clicks, not from a
@@ -9,7 +9,7 @@ import { SITE_URL } from "./site";
 // It used to be the shelf: six links, each with its amount baked in at the
 // time it was created. That meant every price change was a manual job in the
 // Stripe dashboard, the page and the till could disagree without anyone
-// noticing, and a new tier or a limited-time discount could not go live until
+// noticing, and a new tier could not go live until
 // somebody made more links. It also left ZAR-era products lying around with
 // amounts nobody had looked at in months.
 //
@@ -44,7 +44,7 @@ export async function createCheckoutUrl(
   record: { itemId: string; email: string; tierLabel: string; ref?: string },
   paymentType: PaymentType = "deposit",
 ): Promise<string | null> {
-  const tier = tierKey(record.tierLabel) as TierKey | null;
+  const tier = tierKey(record.tierLabel);
   if (!tier) return null;
 
   const price = priceFor(tier);
@@ -64,11 +64,13 @@ export async function createCheckoutUrl(
   const pct = Math.round((milestone.amount / price.total) * 100);
   const description =
     `${price.name} package, ${usd(price.total)} total. ` +
-    `This payment is ${pct}% (${milestone.note.toLowerCase()}).` +
-    (price.early ? ` Includes the ${usd(EARLY_OFFER.offUsd)} early-signing discount.` : "");
+    `This payment is ${pct}% (${milestone.note.toLowerCase()}).`;
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
+    // Card only. Bank debits complete checkout days before the money clears,
+    // and a build must not start on a payment that can still fail.
+    payment_method_types: ["card"],
     customer_email: record.email,
     client_reference_id: record.itemId,
     // The webhook reads payment_type to decide which milestone was paid. The
@@ -78,14 +80,13 @@ export async function createCheckoutUrl(
       payment_type: paymentType,
       tier,
       ref: record.ref || "",
-      early_offer: price.early ? "yes" : "no",
     },
     line_items: [
       {
         price_data: {
           currency: "usd",
           product_data: {
-            name: `${MILESTONE_NAME[paymentType]} — ${price.name}`,
+            name: `${MILESTONE_NAME[paymentType]}: ${price.name}`,
             description,
           },
           unit_amount: milestone.amount * 100,

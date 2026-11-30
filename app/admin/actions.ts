@@ -100,9 +100,15 @@ export async function resendConfirmation(refNo: string): Promise<ActionResult> {
 
   const sent = await sendBuildPlanConfirmation({
     to: deal.email,
-    company: "",
+    company: deal.company || "",
     ref: deal.ref_no,
-    signUrl: signUrl({ ref: deal.ref_no, itemId: deal.monday_item_id || "", email: deal.email, tierLabel: "" }),
+    signUrl: signUrl({
+      ref: deal.ref_no,
+      itemId: deal.monday_item_id || "",
+      email: deal.email,
+      tierLabel: deal.tier || "",
+    }),
+    tierLabel: deal.tier || "",
   });
 
   await logActivity({

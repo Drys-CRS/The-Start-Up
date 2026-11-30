@@ -7,28 +7,26 @@ import WordMark from "./WordMark";
 import GoalPicker, { OTHER_LABEL } from "./GoalPicker";
 import { ADVANCED, TIER_CONFIG, priceFor, usd } from "@/lib/pricing";
 
-const OFFER_DEADLINE = "31 Oct 2026";
-
 // Price comes from lib/pricing so the form, the proposal and Stripe agree.
 const PROMO = priceFor("promo");
 const ADV = priceFor("advanced");
 
 const TIERS = [
   {
-    value: "PROMOTIONAL (Base + Free 2 Months)",
-    label: "Promotional",
-    sublabel: "Base + Free 2 Months",
+    key: "promo",
+    value: TIER_CONFIG.promo.value,
+    label: PROMO.name,
+    sublabel: "One core workflow, end to end",
     price: `${usd(PROMO.total)} flat`,
-    wasPrice: usd(PROMO.early ? PROMO.standard : PROMO.list),
     note: "30-day build · 60 days support FREE · payment plan included · then optional $150/mo retainer",
     promo: true,
   },
   {
+    key: "advanced",
     value: TIER_CONFIG.advanced.value,
     label: "Advanced",
     sublabel: "Integration + AI layer",
     price: `${usd(ADV.total)} total`,
-    wasPrice: null,
     note: `Keep your current systems · ${usd(ADV.deposit)} to start, ${usd(ADV.balance)} on handover · scoping call required`,
     promo: false,
     requiresCall: true,
@@ -56,7 +54,7 @@ function composeGoals(goals = [], other = "") {
 
 export default function ScopeLockForm({ embedded = false, initialValues = {}, prefilledKeys = [] }) {
   const [f, setF] = useState({
-    company: "", contact: "", email: "", tier: "PROMOTIONAL (Base + Free 2 Months)",
+    company: "", contact: "", email: "", tier: TIER_CONFIG.promo.value,
     goal: "", bottleneck: "", workflow: "", musthaves: "",
     integrations: "", startDate: "",
     goals: [], goalOther: "",
@@ -232,8 +230,7 @@ export default function ScopeLockForm({ embedded = false, initialValues = {}, pr
     const s = lastSubmission.current || {};
     const selectedTier = TIERS.find((t) => t.value === s.tier) || TIERS[0];
     const cur = s.currency || "USD";
-    const tierKey = selectedTier.promo ? "promo" : "premium";
-    const signHref = `/sign?ref=${encodeURIComponent(s.refNo || "")}&item=${encodeURIComponent(s.mondayItemId || "")}&t=${tierKey}&c=${cur}&e=${encodeURIComponent(s.email || "")}`;
+    const signHref = `/sign?ref=${encodeURIComponent(s.refNo || "")}&item=${encodeURIComponent(s.mondayItemId || "")}&t=${selectedTier.key}&c=${cur}&e=${encodeURIComponent(s.email || "")}`;
 
     const Row = ({ label: l, value: v }) =>
       v ? (
@@ -278,12 +275,9 @@ export default function ScopeLockForm({ embedded = false, initialValues = {}, pr
             <div className="flex items-center justify-between bg-slate-900 px-5 py-4">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-teal-400">
-                  {selectedTier.label} · 50% Off
+                  {selectedTier.label}
                 </p>
-                <p className="mt-0.5 flex items-baseline gap-2 text-lg font-bold text-white">
-                  <span className="text-sm font-normal text-slate-400 line-through">{selectedTier.wasPrice}</span>
-                  {selectedTier.price}
-                </p>
+                <p className="mt-0.5 text-lg font-bold text-white">{selectedTier.price}</p>
               </div>
               <p className="text-xs text-slate-400 text-right max-w-[140px]">
                 {selectedTier.note}
@@ -558,17 +552,11 @@ export default function ScopeLockForm({ embedded = false, initialValues = {}, pr
                             {t.sublabel && (
                               <span className="text-xs font-medium text-slate-500">{t.sublabel}</span>
                             )}
-                            {t.promo && (
-                              <span className="rounded-full bg-teal-500 px-2 py-0.5 text-[10px] font-bold text-white uppercase tracking-wide">
-                                Ends {OFFER_DEADLINE}
-                              </span>
-                            )}
                           </div>
                           <p className="text-xs text-slate-500 mt-0.5">{t.note}</p>
                         </div>
                       </div>
                       <span className="flex items-baseline gap-1.5 flex-none">
-                        {t.wasPrice && <span className="font-mono text-xs text-slate-400 line-through">{t.wasPrice}</span>}
                         <span className={`font-mono text-sm font-semibold ${t.promo ? "text-teal-600" : "text-slate-900"}`}>
                           {t.price}
                         </span>

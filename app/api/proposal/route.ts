@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ADVANCED, EARLY_OFFER, TIER_CONFIG, priceFor, usd, type TierKey } from "@/lib/pricing";
+import { TIER_CONFIG, priceFor, usd, type TierKey } from "@/lib/pricing";
 import { COMPANY, addressOneLine } from "@/lib/company";
 import { rateLimit } from "@/lib/rate-limit";
 import { PDFDocument, StandardFonts, PageSizes, rgb, PDFName, PDFString, PDFArray } from "pdf-lib";
@@ -27,7 +27,7 @@ const WHITE  = rgb(1, 1, 1);
 
 // ── Tier data ─────────────────────────────────────────────────────────────────
 // Amounts come from lib/pricing so the PDF cannot quote a different number to
-// the page the client just signed on. wasUsd is the full-price reference.
+// the page the client just signed on.
 type Phase = [string, string, string, boolean];
 
 type TierDoc = {
@@ -39,8 +39,8 @@ type TierDoc = {
 };
 
 const TIERS: Record<string, TierDoc> = {
-  "PROMOTIONAL (Base + Free 2 Months)": {
-    label: "Promotional - 50% Off Special",
+  [TIER_CONFIG.promo.value]: {
+    label: TIER_CONFIG.promo.name,
     key: "promo",
     period: "90 days total (30-day build - 60 days support FREE)",
     features: "30-day build  -  60 days support FREE  -  Full handover documentation",
@@ -51,7 +51,7 @@ const TIERS: Record<string, TierDoc> = {
     ],
   },
   Premium: {
-    label: "Premium - 50% Off Special",
+    label: "Premium",
     key: "premium",
     period: "120 days total (30-day build - 60 days support - +30 days FREE)",
     features: "30-day build  -  60 days support  -  +30 days FREE  -  Full handover documentation",
@@ -129,7 +129,6 @@ export async function POST(req: NextRequest) {
   const pkg = TIERS[tier] ?? TIERS.Premium;
   const money = priceFor(pkg.key);
   const price = `${usd(money.total)} flat`;
-  const wasPrice = usd(money.early ? money.standard : money.list);
   const mondayItemId: string | undefined = b.mondayItemId;
 
   // Reuse the Build Plan's ref so the proposal, signature, and /status all agree.
@@ -272,11 +271,6 @@ export async function POST(req: NextRequest) {
   txt(pkg.label.toUpperCase(), ML + 12, cy - 10, fontB, 8,  TEAL);
   // Price (size 22) — topY cy-30, baseline cy-52. Descenders reach ~cy-56
   txt(price,                   ML + 12, cy - 30, fontB, 22, WHITE);
-  const priceW = fontB.widthOfTextAtSize(sanitize(price), 22);
-  if (money.discounted) {
-    const offLabel = money.early ? `${usd(EARLY_OFFER.offUsd)} OFF` : "50% OFF";
-    txt(`(was ${wasPrice} - ${offLabel})`, ML + 12 + priceW + 8, cy - 40, fontR, 8, TEAL);
-  }
   // Period (size 8) — topY cy-60, baseline cy-68. Cap top ~cy-62. Gap from descenders = 6pt ✓
   txt(pkg.period,              ML + 12, cy - 60, fontR, 8,  LIGHT);
   // Feature line (size 7.5) — topY cy-74, baseline cy-81.5, well within 88pt box ✓
@@ -332,13 +326,6 @@ export async function POST(req: NextRequest) {
   sectionTitle("Investment Summary");
   type IRow = [string, string, string];
   const invRows: IRow[] = money.schedule.map(m => [m.label, usd(m.amount), m.note] as IRow);
-  if (money.early) {
-    invRows.push([
-      "Early signing discount",
-      `-${usd(EARLY_OFFER.offUsd)}`,
-      `Applied: signed on or before ${EARLY_OFFER.deadlineLabel}`,
-    ]);
-  }
   invRows.push(["Total Investment", price, "Fixed price - no overruns, payment plan included"]);
   const i1W = CW * 0.44;
   const i2W = CW * 0.22;
@@ -359,7 +346,11 @@ export async function POST(req: NextRequest) {
   const tcs: [string, string][] = [
     ["1. Scope & Agreement", `This document constitutes a binding service proposal between ${COMPANY.brand}, a service of ${COMPANY.legalName}${providerAddress} (service provider), and the client named herein. Scope is limited to what is described; changes require written amendment and may affect timeline and price.`],
     ["2. 30-Day Build Guarantee", "We commit to delivering a working system within 30 calendar days of the confirmed build start. If we miss this for reasons attributable solely to us, the client receives an additional 30 days of support at no cost."],
-    ["3. Payment Terms", "A payment plan is included at no extra cost: all tiers follow a three-stage schedule of 10% deposit on signature (secures your start date); 80% on MVP plan approval (client must review and approve before build continues); 10% final balance on delivery at end of the 30-day build. Invoices are due within 5 business days. Overdue payments may pause the build."],
+    // Must match money.schedule: this used to promise 10/80/10 on Advanced
+    // deals whose own Investment Summary, a page earlier, said 50/50.
+    ["3. Payment Terms", (pkg.key === "advanced"
+      ? "A payment plan is included at no extra cost, in two stages: 50% deposit on signature (books the scoping call and the work); 50% final balance on handover."
+      : "A payment plan is included at no extra cost, in three stages: 10% deposit on signature (secures your start date); 80% on MVP plan approval (client must review and approve before build continues); 10% final balance on delivery at end of the 30-day build.") + " Invoices are due within 5 business days. Overdue payments may pause the build."],
     ["4. Ownership of Deliverables", "All custom configurations, automations, dashboards, and documentation become the client's property upon final payment. The Startup retains rights to its reusable internal frameworks and methodologies."],
     ["5. Third-Party Subscriptions & Tools", "The client is solely responsible for the cost of all third-party tools, platforms, APIs, and software subscriptions required to operate and maintain the delivered system. This includes — but is not limited to — CRM/workspace subscriptions, cloud hosting fees, domain registration, payment processing fees, API usage costs, and any SaaS tools integrated during the build. A Budget & Subscriptions breakdown is provided with the project outlining estimated monthly and annual costs. These ongoing costs are entirely separate from The Startup's service fee and are not included in the project price."],
     ["6. Support Period", "The support period covers active system support, bug fixes, optimisation, and training. It begins on handover and does not include new feature development."],
@@ -408,7 +399,7 @@ export async function POST(req: NextRequest) {
     "The information provided in the Scope Lock form is accurate and complete to the best of my knowledge.",
     "I have read and understood the Terms & Conditions stated in this document.",
     "I agree to the investment amount, payment schedule, and pricing as outlined in this proposal.",
-    "I understand this agreement becomes legally binding upon my signature and receipt of the 10% deposit.",
+    "I understand this agreement becomes legally binding upon my signature and receipt of the deposit.",
   ];
   acks.forEach((ack) => {
     const aLines = wrapText(ack, (s) => fontR.widthOfTextAtSize(s, 9), CW - 16);

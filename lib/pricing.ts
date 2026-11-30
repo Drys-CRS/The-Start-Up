@@ -2,13 +2,15 @@
 //
 // The price used to be written out by hand in seven files: the offer page, the
 // Build Plan form, the sign page, the proposal PDF, the FAQ, the schema.org
-// block and the Stripe links. A limited-time discount across all of those is
-// exactly the change that leaves one of them saying something different, so
-// they all read from here now.
+// block and the Stripe links. A price change across all of those is exactly the
+// change that leaves one of them saying something different, so they all read
+// from here now.
 //
-// Nothing in this file touches the network or the environment, so client and
-// server compute the same number and the page can never advertise a price the
-// checkout will not charge. That property is enforced below: see earlyLive.
+// Nothing in this file touches the network, the environment or the clock, so
+// client and server compute the same number and the page can never advertise a
+// price the checkout will not charge. The October 2026 discounts used to live
+// here. They outlived their end date on the page, so each tier now has one
+// price and no was-price.
 
 export type TierKey = "promo" | "premium" | "advanced";
 
@@ -34,98 +36,48 @@ type TierConfig = {
   /** The label the rest of the app stores on the deal. */
   value: string;
   name: string;
-  list: number;
-  standard: number;
+  total: number;
   schedule: Milestone[];
   /** Advanced starts with a conversation: we cannot scope it without access. */
   requiresCall: boolean;
-  /** Whether the October $500 offer applies. */
-  earlyEligible: boolean;
-  supportDays: number;
 };
 
 export const TIER_CONFIG: Record<TierKey, TierConfig> = {
+  // The standard build. The key and the stored value keep their old names
+  // because existing deals, sign links and Monday labels use them. Show `name`
+  // to customers, never `value`.
   promo: {
     value: "PROMOTIONAL (Base + Free 2 Months)",
-    name: "Promotional",
-    list: 3000,
-    standard: 1500,
+    name: "30-Day Build",
+    total: 1500,
     schedule: BUILD_SCHEDULE,
     requiresCall: false,
-    earlyEligible: true,
-    supportDays: 60,
   },
+  // No longer offered. Kept so old links and rows still resolve.
   premium: {
     value: "Premium",
     name: "Premium",
-    list: 5000,
-    standard: 2500,
+    total: 2500,
     schedule: BUILD_SCHEDULE,
     requiresCall: false,
-    earlyEligible: true,
-    supportDays: 90,
   },
   // Not a bigger build. A different job: keep the systems you have and work out
-  // how they talk to each other, and where AI belongs in the workflow. Priced
-  // at full rate because it is new, and excluded from the October discount for
-  // the same reason.
+  // how they talk to each other, and where AI belongs in the workflow.
   advanced: {
     value: "Advanced (Integration + AI Layer)",
     name: "Advanced",
-    list: 5000,
-    standard: 5000,
+    total: 5000,
     schedule: HALF_SCHEDULE,
     requiresCall: true,
-    earlyEligible: false,
-    supportDays: 60,
   },
 };
-
-/** The October early-signing offer: $500 off, on top of the half-price rate. */
-export const EARLY_OFFER = {
-  offUsd: 500,
-  // "Sign before the 16th" means the offer is good through the end of the 15th.
-  // The operating company is in Texas, so that is 23:59 Central, which in
-  // October (CDT, UTC-5) is 05:00 UTC on the 16th. Stated as an instant rather
-  // than a date string so there is no argument about whose midnight it was.
-  endsAt: Date.UTC(2026, 9, 16, 5, 0, 0),
-  deadlineLabel: "15 October 2026",
-  shortLabel: "$500 off",
-};
-
-/** The half-price special the early offer sits on top of. */
-export const PROMO_ENDS_LABEL = "31 Oct 2026";
-
-/**
- * Whether the $500 offer applies right now, for this tier.
- *
- * Nothing to switch on. Checkout builds a Stripe session from these same
- * numbers when the customer clicks (see lib/payments.ts), so a discount is
- * live the moment it is true here. This used to be gated on a set of
- * hand-made Payment Links existing, because a link has its amount baked in
- * and the site must never advertise a price the till cannot charge. Pricing
- * checkout from this function removes the gap the gate was protecting.
- */
-export function earlyLive(tier: TierKey, now: number = Date.now()): boolean {
-  if (!TIER_CONFIG[tier]?.earlyEligible) return false;
-  return now < EARLY_OFFER.endsAt;
-}
 
 export type Price = {
   tier: TierKey;
   name: string;
   /** What they pay in total. */
   total: number;
-  /** The rate before the October offer. */
-  standard: number;
-  /** Full rate, the struck-through number. Equal to standard when nothing is off. */
-  list: number;
-  /** True when the October offer is applied to `total`. */
-  early: boolean;
-  /** True when this tier is discounted off list at all. */
-  discounted: boolean;
   requiresCall: boolean;
-  supportDays: number;
   /** The payment plan, already costed. */
   schedule: { key: MilestoneKey; label: string; note: string; amount: number }[];
   /** Convenience accessors. Zero for a milestone this tier does not have. */
@@ -134,10 +86,9 @@ export type Price = {
   balance: number;
 };
 
-export function priceFor(tier: TierKey, now: number = Date.now()): Price {
+export function priceFor(tier: TierKey): Price {
   const cfg = TIER_CONFIG[tier];
-  const early = earlyLive(tier, now);
-  const total = early ? cfg.standard - EARLY_OFFER.offUsd : cfg.standard;
+  const total = cfg.total;
 
   // Rounded per milestone, then the largest one absorbs any rounding error, so
   // the plan always adds up to the total exactly.
@@ -159,12 +110,7 @@ export function priceFor(tier: TierKey, now: number = Date.now()): Price {
     tier,
     name: cfg.name,
     total,
-    standard: cfg.standard,
-    list: cfg.list,
-    early,
-    discounted: total < cfg.list,
     requiresCall: cfg.requiresCall,
-    supportDays: cfg.supportDays,
     schedule,
     deposit: amountOf("deposit"),
     mvp: amountOf("mvp"),
@@ -173,10 +119,6 @@ export function priceFor(tier: TierKey, now: number = Date.now()): Price {
 }
 
 export const usd = (n: number): string => "$" + n.toLocaleString("en-US");
-
-/** The payment plan, in one sentence, for wherever the price is quoted. */
-export const PAYMENT_PLAN_LINE =
-  "Payment plan included: 10% to start, 80% once you approve the MVP plan, 10% on delivery.";
 
 /** Said wherever the Advanced option is offered. The timeline caveat is not
  *  small print: if a vendor will not let us integrate, the work changes shape. */
@@ -190,14 +132,3 @@ export const ADVANCED = {
   caveat:
     "If one of your vendors has no supported way for us to integrate, no API, no export, no webhook, we have to replicate that piece before we can connect it. That takes longer than 30 days and we will tell you at the scoping call if it applies. It does not cost more: replication is covered by the engagement fee you have already agreed.",
 };
-
-export function priceSentence(tier: TierKey = "promo", now: number = Date.now()): string {
-  const p = priceFor(tier, now);
-  if (tier === "advanced") {
-    return `${usd(p.total)} for the engagement, ${usd(p.deposit)} to start and ${usd(p.balance)} on handover. ${ADVANCED.summary}`;
-  }
-  const opener = p.early
-    ? `One build fee of ${usd(p.total)}: ${usd(EARLY_OFFER.offUsd)} off the ${usd(p.standard)} half-price rate if you sign before 16 October 2026.`
-    : `One build fee of ${usd(p.total)}, which is half the standard ${usd(p.list)} rate.`;
-  return `${opener} ${PAYMENT_PLAN_LINE}`;
-}

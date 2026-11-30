@@ -66,7 +66,10 @@ export default function TermsPage() {
           Prices are shown on the website and fixed in your agreement. Promotional pricing applies only to agreements
           signed while the promotion is offered.
         </p>
-        <p>Payment follows three milestones:</p>
+        <p>
+          Advanced engagements are paid in two parts: 50% when you sign and 50% on handover. Builds follow three
+          milestones:
+        </p>
         <ul>
           <li><strong>10% deposit</strong> when you sign, which secures your start date.</li>
           <li><strong>80%</strong> when you approve the MVP plan, before the build continues.</li>
@@ -80,9 +83,9 @@ export default function TermsPage() {
 
       <LegalSection title="7. Optional monthly plan">
         <p>
-          You can opt in to an ongoing support plan, plus the third-party tools your system needs at cost, billed
-          monthly through Stripe from the date shown at checkout. The plan continues month to month until you cancel.
-          To cancel, email {email}; cancellation stops charges from your next billing date.
+          You can opt in to an ongoing support plan, billed monthly through Stripe from the date shown at checkout.
+          The plan continues month to month until you cancel. To cancel, email {email}; cancellation stops charges
+          from your next billing date. Third-party tools are not part of this plan; see section 8.
         </p>
       </LegalSection>
 

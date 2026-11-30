@@ -64,7 +64,8 @@ export async function createItem(
   if (!TOKEN) throw new Error("MONDAY_API_TOKEN is not set in environment variables");
 
   const query = `mutation ($boardId: ID!, $itemName: String!, $columnValues: JSON!) {
-    create_item(board_id: $boardId, item_name: $itemName, column_values: $columnValues) { id }
+    create_item(board_id: $boardId, item_name: $itemName, column_values: $columnValues,
+      create_labels_if_missing: true) { id }
   }`;
 
   let res: Response;
