@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { TIER_CONFIG, priceFor, usd, type TierKey } from "@/lib/pricing";
-import { COMPANY, addressOneLine } from "@/lib/company";
+import { COMPANY, DIVISION_OF, addressOneLine } from "@/lib/company";
 import { rateLimit } from "@/lib/rate-limit";
 import { PDFDocument, StandardFonts, PageSizes, rgb, PDFName, PDFString, PDFArray } from "pdf-lib";
 import { addFileToItem } from "@/lib/monday";
@@ -344,7 +344,7 @@ export async function POST(req: NextRequest) {
   if (cy < MIN_Y + 200) newPage();
   sectionTitle("Terms & Conditions");
   const tcs: [string, string][] = [
-    ["1. Scope & Agreement", `This document constitutes a binding service proposal between ${COMPANY.brand}, a service of ${COMPANY.legalName}${providerAddress} (service provider), and the client named herein. Scope is limited to what is described; changes require written amendment and may affect timeline and price.`],
+    ["1. Scope & Agreement", `This document constitutes a binding service proposal between ${COMPANY.brand}, ${DIVISION_OF}${providerAddress} (service provider), and the client named herein. Scope is limited to what is described; changes require written amendment and may affect timeline and price.`],
     ["2. 30-Day Build Guarantee", "We commit to delivering a working system within 30 calendar days of the confirmed build start. If we miss this for reasons attributable solely to us, the client receives an additional 30 days of support at no cost."],
     // Must match money.schedule: this used to promise 10/80/10 on Advanced
     // deals whose own Investment Summary, a page earlier, said 50/50.

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactDetails, LegalPage, LegalSection } from "@/components/LegalPage";
-import { COMPANY, LEGAL_UPDATED } from "@/lib/company";
+import { COMPANY, DIVISION_OF, LEGAL_UPDATED } from "@/lib/company";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -17,7 +17,7 @@ export default function TermsPage() {
     <LegalPage title="Terms of Service" updated={LEGAL_UPDATED}>
       <LegalSection title="1. Who we are and what these terms cover">
         <p>
-          {COMPANY.brand} is a service of {COMPANY.legalName} (“we”, “us”, “our”). These Terms govern your use of
+          {COMPANY.brand} is {DIVISION_OF} (“we”, “us”, “our”). These Terms govern your use of
           this website, including the Lead Leakage Calculator, the AI-generated Bottleneck Report, the Build Plan
           questionnaire and the Readiness Review request form, and any services you buy from us.
         </p>

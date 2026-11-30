@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ContactDetails, LegalPage, LegalSection } from "@/components/LegalPage";
-import { COMPANY, LEGAL_UPDATED } from "@/lib/company";
+import { COMPANY, DIVISION_OF, LEGAL_UPDATED } from "@/lib/company";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
     <LegalPage title="Privacy Policy" updated={LEGAL_UPDATED}>
       <LegalSection title="Who we are">
         <p>
-          {COMPANY.brand} is a service of {COMPANY.legalName} (“we”, “us”, “our”). This policy explains what
+          {COMPANY.brand} is {DIVISION_OF} (“we”, “us”, “our”). This policy explains what
           information we collect through this website and our services, how we use it, and the choices you have.
         </p>
       </LegalSection>

@@ -5,7 +5,7 @@
 // that drifts from the contact details on the page is how a customer ends up
 // phoning a line nobody answers.
 
-import { COMPANY, addressOneLine } from "./company";
+import { COMPANY, DIVISION_OF, addressOneLine } from "./company";
 import { SITE_URL } from "./site";
 
 /** Plain text, because Graph sends replies as text. */
@@ -18,8 +18,7 @@ export function signature(sender?: string | null): string {
   return [
     "Regards,",
     name,
-    COMPANY.brand,
-    COMPANY.legalName,
+    `${COMPANY.brand}, ${DIVISION_OF}`,
     addressOneLine(),
     COMPANY.phone,
     COMPANY.supportEmail,

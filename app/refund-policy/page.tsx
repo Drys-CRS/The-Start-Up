@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactDetails, LegalPage, LegalSection } from "@/components/LegalPage";
-import { COMPANY, LEGAL_UPDATED } from "@/lib/company";
+import { COMPANY, DIVISION_OF, LEGAL_UPDATED } from "@/lib/company";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -17,8 +17,8 @@ export default function RefundPolicyPage() {
     <LegalPage title="Refund Policy" updated={LEGAL_UPDATED}>
       <LegalSection title="Overview">
         <p>
-          This policy explains how cancellations and refunds work for projects with {COMPANY.brand}, a service of{" "}
-          {COMPANY.legalName}. For builds, it matches the cancellation terms in the Scope Lock Agreement you sign. It is part of
+          This policy explains how cancellations and refunds work for projects with {COMPANY.brand},{" "}
+          {DIVISION_OF}. For builds, it matches the cancellation terms in the Scope Lock Agreement you sign. It is part of
           our <Link href="/terms">Terms of Service</Link>.
         </p>
       </LegalSection>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { COMPANY, addressOneLine, hasAddress } from "@/lib/company";
+import { COMPANY, DIVISION_OF, addressOneLine, hasAddress } from "@/lib/company";
 
 // Site-wide footer: legal entity, contact, and policy links on every page.
 //
@@ -12,7 +12,7 @@ export default function SiteFooter() {
       <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 text-center sm:flex-row sm:items-start sm:text-left">
         <div className="space-y-1">
           <p>
-            © {new Date().getFullYear()} {COMPANY.legalName}. {COMPANY.brand} is a service of {COMPANY.legalName}.
+            © {new Date().getFullYear()} {COMPANY.legalName}. {COMPANY.brand} is {DIVISION_OF}.
           </p>
           {hasAddress() && <p>{addressOneLine()}</p>}
         </div>

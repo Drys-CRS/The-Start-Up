@@ -3,7 +3,7 @@ import { isReviewStage, stageMeta } from "./status";
 import { priceFor, usd } from "./pricing";
 import { statusUrl, tierKey } from "./links";
 import { SITE_URL } from "./site";
-import { COMPANY } from "./company";
+import { COMPANY, DIVISION_OF } from "./company";
 import { findScopeLock, logEmail } from "./db";
 
 // Resend is optional: if RESEND_API_KEY is unset (local/dev), every send is a
@@ -83,7 +83,7 @@ function shell(body: string, footer = ""): string {
             <td align="center" style="padding-top:20px">
               ${footer ? `<p style="margin:0 0 6px;font-size:11px;line-height:1.6;color:${LIGHT};text-align:center">${footer}</p>` : ""}
               <p style="margin:0;font-size:11px;line-height:1.6;color:${FAINT};text-align:center">
-                &copy; ${year} ${COMPANY.legalName}. ${COMPANY.brand} is a service of ${COMPANY.legalName}.
+                &copy; ${year} ${COMPANY.legalName}. ${COMPANY.brand} is ${DIVISION_OF}.
               </p>
             </td>
           </tr>

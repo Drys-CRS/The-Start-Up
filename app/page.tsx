@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import OfferPage from "@/components/OfferPage";
 import { getFaqs } from "@/lib/faqs";
+import { COMPANY } from "@/lib/company";
 import { priceFor, usd } from "@/lib/pricing";
 import { SITE_URL as siteUrl } from "@/lib/site";
 
@@ -55,6 +56,7 @@ function buildJsonLd() {
       "@type": "Organization",
       "@id": `${siteUrl}/#organization`,
       name: "The Start Up",
+      parentOrganization: { "@type": "Organization", name: COMPANY.legalName },
       url: siteUrl,
       logo: {
         "@type": "ImageObject",

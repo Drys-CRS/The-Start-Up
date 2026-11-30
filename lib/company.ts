@@ -17,6 +17,13 @@ export const COMPANY = {
   phoneHref: "",
 } as const;
 
+/**
+ * How The Start Up relates to the company behind it. A division is not a
+ * company of its own: contracts, invoices and receipts are with the legal
+ * entity, so this always uses its full registered name.
+ */
+export const DIVISION_OF = `a division of ${COMPANY.legalName}`;
+
 /** The address on one line, for a signature or a PDF. Empty when unset. */
 export const addressOneLine = (): string => COMPANY.addressLines.join(", ");
 
