@@ -27,6 +27,13 @@ function fail(what: string, error: unknown): null {
   return null;
 }
 
+// For helpers that answer true or false. They used to return !fail(), and since
+// fail() returns null, that reported every failed save as a success.
+function failed(what: string, error: unknown): false {
+  fail(what, error);
+  return false;
+}
+
 // ── Leads (calculator + homepage tailor) ─────────────────────────────────────
 
 export type LeadInput = {
@@ -102,6 +109,8 @@ export type ScopeLockInput = {
   // which is how a review works. A build saves them when it is signed.
   amountUsd?: number;
   termsVersion?: string;
+  // The plan picked with a build. Its price is saved when they sign.
+  planTier?: string;
   raw?: unknown;
   // Backfilled rows keep their original Monday timestamp instead of "now".
   createdAt?: string | null;
@@ -125,6 +134,7 @@ export async function recordScopeLock(input: ScopeLockInput): Promise<string | n
           ...(input.vertical ? { vertical: input.vertical } : {}),
           ...(input.amountUsd ? { amount_usd: input.amountUsd } : {}),
           ...(input.termsVersion ? { terms_version: input.termsVersion } : {}),
+          ...(input.planTier ? { plan_tier: input.planTier } : {}),
           currency: input.currency || "USD",
           goal: input.goal || null,
           bottleneck: input.bottleneck || null,
@@ -154,7 +164,7 @@ export async function findScopeLock(by: { mondayItemId?: string | null; refNo?: 
   const client = db();
   if (!client) return null;
   try {
-    let query = client.from("scope_locks").select("id, ref_no, email, company, tier, stage, monday_item_id, amount_usd, delivered_at, warranty_ends_at").limit(1);
+    let query = client.from("scope_locks").select("id, ref_no, email, company, tier, stage, monday_item_id, amount_usd, delivered_at, warranty_ends_at, plan_tier").limit(1);
     if (by.mondayItemId) query = query.eq("monday_item_id", by.mondayItemId);
     else if (by.refNo) query = query.eq("ref_no", by.refNo);
     else return null;
@@ -176,6 +186,9 @@ export type ScopeLockPatch = {
   unsubscribedAt?: string;
   amountUsd?: number;
   termsVersion?: string;
+  planTier?: string;
+  planPriceUsd?: number;
+  warrantyEndsAt?: string;
   monthlyToolsUsd?: number;
 };
 
@@ -195,14 +208,17 @@ export async function updateScopeLock(id: string, patch: ScopeLockPatch): Promis
   if (patch.unsubscribedAt !== undefined) row.unsubscribed_at = patch.unsubscribedAt;
   if (patch.amountUsd !== undefined) row.amount_usd = patch.amountUsd;
   if (patch.termsVersion !== undefined) row.terms_version = patch.termsVersion;
+  if (patch.planTier !== undefined) row.plan_tier = patch.planTier;
+  if (patch.planPriceUsd !== undefined) row.plan_price_usd = patch.planPriceUsd;
+  if (patch.warrantyEndsAt !== undefined) row.warranty_ends_at = patch.warrantyEndsAt;
   if (patch.monthlyToolsUsd !== undefined) row.monthly_tools_usd = patch.monthlyToolsUsd;
   if (!Object.keys(row).length) return false;
   try {
     const { error } = await client.from("scope_locks").update(row).eq("id", id);
-    if (error) return !fail("updateScopeLock", error);
+    if (error) return failed("updateScopeLock", error);
     return true;
   } catch (e) {
-    return !fail("updateScopeLock", e);
+    return failed("updateScopeLock", e);
   }
 }
 
@@ -491,6 +507,8 @@ export type CustomerBundle = {
     deposit_paid_at: string | null;
     delivered_at: string | null;
     warranty_ends_at: string | null;
+    plan_tier: string | null;
+    plan_price_usd: number | null;
     amount_usd: number | null;
     monthly_tools_usd: number | null;
   } | null;
@@ -511,7 +529,7 @@ export async function getCustomerBundle(refNo: string): Promise<CustomerBundle> 
       .select(
         // stage and monday_item_id are here so the portal can still render when
         // Monday is unreachable: see the fallback in /api/portal.
-        "id, ref_no, company, contact, tier, stage, monday_item_id, email, created_at, signed_at, signature_name, deposit_paid_at, delivered_at, warranty_ends_at, amount_usd, monthly_tools_usd",
+        "id, ref_no, company, contact, tier, stage, monday_item_id, email, created_at, signed_at, signature_name, deposit_paid_at, delivered_at, warranty_ends_at, plan_tier, plan_price_usd, amount_usd, monthly_tools_usd",
       )
       .eq("ref_no", refNo)
       .maybeSingle();
@@ -566,10 +584,10 @@ export async function setMailSyncState(folder: string, deltaLink: string | null)
       { id: folder, delta_link: deltaLink, last_synced_at: new Date().toISOString(), updated_at: new Date().toISOString() },
       { onConflict: "id" },
     );
-    if (error) return !fail("setMailSyncState", error);
+    if (error) return failed("setMailSyncState", error);
     return true;
   } catch (e) {
-    return !fail("setMailSyncState", e);
+    return failed("setMailSyncState", e);
   }
 }
 

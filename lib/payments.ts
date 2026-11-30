@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import { tierKey } from "./links";
-import { getAgreedTotal } from "./billing";
+import { getAgreedTerms } from "./billing";
+import { createHandoverCheckout } from "./managed-plans";
 import { priceFor, usd, type MilestoneKey } from "./pricing";
 import { SITE_URL } from "./site";
 
@@ -35,8 +36,8 @@ const MILESTONE_NAME: Record<MilestoneKey, string> = {
  * exist for it: Advanced is paid in two parts, so asking it for "mvp" is a
  * caller error rather than something to improvise a price for.
  *
- * Charges the total saved when they signed, if there is one. Throws when that
- * total cannot be read: not taking a payment is recoverable, taking the wrong
+ * Charges what they signed for, if it was saved. When that includes a monthly
+ * plan, paying the final balance starts it. Throws when the terms cannot be read: not taking a payment is recoverable, taking the wrong
  * amount is not.
  */
 export async function createCheckoutUrl(
@@ -46,12 +47,24 @@ export async function createCheckoutUrl(
   const tier = tierKey(record.tierLabel);
   if (!tier) return null;
 
-  const agreed = await getAgreedTotal(record.itemId);
+  const agreed = await getAgreedTerms(record.itemId);
   if (!agreed.ok) throw new Error("could not read the agreed price");
 
-  const price = priceFor(tier, agreed.totalUsd);
+  const price = priceFor(tier, agreed.terms?.totalUsd);
   const milestone = price.schedule.find(m => m.key === paymentType);
   if (!milestone || milestone.amount <= 0) return null;
+
+  if (paymentType === "balance" && agreed.terms?.planTier) {
+    const url = await createHandoverCheckout({
+      deal: agreed.terms,
+      mondayItemId: record.itemId,
+      email: record.email,
+      buildName: price.name,
+      balanceUsd: milestone.amount,
+    });
+    if (url) return url;
+    // Their plan is already running, so only the balance is left to pay.
+  }
 
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) {

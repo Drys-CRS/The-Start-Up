@@ -3,10 +3,12 @@ import { PDFDocument, StandardFonts, PageSizes, rgb } from "pdf-lib";
 import { SCOPE_BOARD_ID, addFileToItem, addUpdateToItem, changeItemStage, resolveScopeLock } from "@/lib/monday";
 import { rateLimit } from "@/lib/rate-limit";
 import { sendStatusEmail, sendTeamAlert } from "@/lib/email";
-import { findScopeLock, logActivity, updateScopeLock } from "@/lib/db";
+import { dbConfigured, findScopeLock, logActivity, recordScopeLock, updateScopeLock } from "@/lib/db";
+import { getAgreedTerms } from "@/lib/billing";
+import { isPlanKey, planPriceFor } from "@/lib/managed-plans";
 import { dealKind, mondayBoardUrl, tierKey } from "@/lib/links";
 import { LEGAL_UPDATED } from "@/lib/company";
-import { priceFor, usd } from "@/lib/pricing";
+import { PLANS, PLAN_MIN_MONTHS, WARRANTY_DAYS, priceFor, usd } from "@/lib/pricing";
 import { isDepositPaid } from "@/lib/status";
 
 export const runtime = "nodejs";
@@ -36,7 +38,7 @@ function wordWrap(text: string, widthOf: (s: string) => number, maxW: number): s
 // ── Certificate PDF ────────────────────────────────────────────────────────────
 async function buildCertPDF(opts: {
   ref: string; name: string; signedAt: string; sigDataUrl: string;
-  tier?: string; cur?: string;
+  total: string; plan: string;
 }): Promise<Uint8Array> {
   const { ref, name, signedAt, sigDataUrl } = opts;
 
@@ -98,6 +100,8 @@ async function buildCertPDF(opts: {
       hour: "2-digit", minute: "2-digit", timeZoneName: "short",
     }),
   );
+  detailRow("AGREED TOTAL", opts.total);
+  detailRow("MONTHLY PLAN", opts.plan);
   line(cy);
   cy -= 22;
 
@@ -124,7 +128,7 @@ async function buildCertPDF(opts: {
   dt("AGREEMENT CONFIRMATION", ML, cy, fontB, 8, LIGHT);
   cy -= 16;
   const ackLines = wordWrap(
-    `${name} confirms that they have reviewed and understood the full Service Proposal and Scope Lock Agreement referenced above (${ref}), and agrees to all terms and conditions therein, including the investment amount, payment schedule, timeline, scope of work, confidentiality obligations, and ownership terms.`,
+    `${name} confirms that they have reviewed and understood the full Service Proposal and Scope Lock Agreement referenced above (${ref}), and agrees to all terms and conditions therein, including the total and monthly plan shown above, the payment schedule, warranty, timeline, scope of work, confidentiality obligations, and ownership terms.`,
     s => fontR.widthOfTextAtSize(s, 9),
     CW,
   );
@@ -159,7 +163,7 @@ export async function POST(req: NextRequest) {
   const limited = rateLimit(req, "sign", 10, 60_000);
   if (limited) return limited;
 
-  const { ref, item, name: rawName, sigDataUrl, tier, cur, email } = await req.json().catch(() => ({}));
+  const { ref, item, name: rawName, sigDataUrl, email, plan } = await req.json().catch(() => ({}));
   const name = typeof rawName === "string" ? rawName.trim().slice(0, 120) : "";
 
   if (
@@ -169,6 +173,10 @@ export async function POST(req: NextRequest) {
     sigDataUrl.length > MAX_SIG_DATA_URL
   ) {
     return NextResponse.json({ error: "A name and signature are required" }, { status: 400 });
+  }
+
+  if (!isPlanKey(plan)) {
+    return NextResponse.json({ error: "Choose a monthly plan before you sign." }, { status: 400 });
   }
 
   // Only the owner of a Scope Lock can sign it: the ref/item from their link must
@@ -199,17 +207,75 @@ export async function POST(req: NextRequest) {
   const safeName = escapeHtml(name);
   const signedAt = new Date().toISOString();
 
-  // The price they are agreeing to, saved so later payments charge this figure
-  // even if prices change. Signing again keeps the first one.
-  const deal = await findScopeLock({ mondayItemId: record.itemId, refNo });
   const key = tierKey(record.tierLabel);
-  const alreadyAgreed = deal?.amount_usd ? Number(deal.amount_usd) : null;
-  const agreedTotal = alreadyAgreed ?? (key ? priceFor(key).total : null);
+  if (!key) {
+    return NextResponse.json(
+      { error: "We couldn't match this agreement to a package. Please email support@tsu.agency." },
+      { status: 409 },
+    );
+  }
+
+  // What they are agreeing to, saved before anything says the agreement is
+  // signed. Every later payment is charged from this record, and the last one
+  // starts a monthly charge, so a signature without it is worse than asking
+  // them to try again. Signing again keeps the first total, and takes the plan
+  // chosen this time. A plan they had already signed for keeps its price.
+  const NOT_SAVED = NextResponse.json(
+    { error: "We couldn't save your agreement, so it hasn't been signed. Please try again in a minute." },
+    { status: 502 },
+  );
+  const agreed = await getAgreedTerms(record.itemId);
+  if (!agreed.ok) return NOT_SAVED;
+
+  const agreedTotal = agreed.terms?.totalUsd ?? priceFor(key).total;
+  const planPriceUsd = planPriceFor(plan, agreed.terms);
+  const planLine = `${PLANS[plan].name}, ${usd(planPriceUsd)} a month from delivery, ${PLAN_MIN_MONTHS}-month minimum`;
+
+  let dealId: string | null = agreed.terms?.id || null;
+  if (dbConfigured()) {
+    // No record for this item: the database was down when they sent their Build
+    // Plan. If the reference is already on a record for another item, stop.
+    // Payments look a deal up by its item, so they would never find these terms.
+    if (!dealId) {
+      const storedRef = refNo || `LEGACY-${record.itemId}`;
+      const other = await findScopeLock({ refNo: storedRef });
+      if (other) {
+        console.error("[sign] reference belongs to another item", storedRef, other.monday_item_id, record.itemId);
+        return NOT_SAVED;
+      }
+      dealId = await recordScopeLock({
+        refNo: storedRef,
+        email: record.email,
+        tier: record.tierLabel,
+        stage: record.stageLabel,
+        mondayItemId: record.itemId,
+      });
+    }
+    const saved =
+      !!dealId &&
+      (await updateScopeLock(dealId, {
+        stage: "Signed",
+        signedAt,
+        signatureName: name,
+        termsVersion: LEGAL_UPDATED,
+        amountUsd: agreedTotal,
+        planTier: plan,
+        planPriceUsd,
+      }));
+    if (!saved) return NOT_SAVED;
+  }
 
   // Generate signature certificate PDF (optional — swallow errors)
   let certBytes: Uint8Array | null = null;
   try {
-    certBytes = await buildCertPDF({ ref: refNo, name, signedAt, sigDataUrl, tier, cur });
+    certBytes = await buildCertPDF({
+      ref: refNo,
+      name,
+      signedAt,
+      sigDataUrl,
+      total: `${usd(agreedTotal)}, with a ${WARRANTY_DAYS}-day warranty from delivery`,
+      plan: planLine,
+    });
   } catch {
     // cert generation failed — proceed without it
   }
@@ -225,28 +291,18 @@ export async function POST(req: NextRequest) {
       : Promise.resolve(),
     addUpdateToItem(
       record.itemId,
-      `<strong>Agreement signed digitally</strong><br>Signatory: ${safeName}<br>Reference: ${refNo}<br>Agreed total: ${agreedTotal ? usd(agreedTotal) : "unknown tier"}<br>Timestamp: ${new Date(signedAt).toUTCString()}`,
+      `<strong>Agreement signed digitally</strong><br>Signatory: ${safeName}<br>Reference: ${refNo}<br>Agreed total: ${usd(agreedTotal)}<br>Plan: ${planLine}<br>Timestamp: ${new Date(signedAt).toUTCString()}`,
     ),
     changeItemStage(record.itemId, "Signed"),
   ]);
 
-  // Mirror the signature into Postgres for the portal timeline.
-  let priceSaved = false;
-  if (deal?.id) {
-    const updated = await updateScopeLock(deal.id, {
-      stage: "Signed",
-      signedAt,
-      signatureName: name,
-      termsVersion: LEGAL_UPDATED,
-      ...(agreedTotal && !alreadyAgreed ? { amountUsd: agreedTotal } : {}),
-    });
-    priceSaved = updated && !!agreedTotal;
+  if (dealId) {
     await logActivity({
       kind: "signed",
-      scopeLockId: deal.id,
+      scopeLockId: dealId,
       actor: "customer",
       body: `Agreement signed by ${name}`,
-      data: { ref: refNo, agreedTotal },
+      data: { ref: refNo, agreedTotal, plan, planPriceUsd },
     });
   }
 
@@ -260,7 +316,8 @@ export async function POST(req: NextRequest) {
         ["Signatory", name],
         ["Email", record.email],
         ["Reference", refNo],
-        ["Agreed total", `${agreedTotal ? usd(agreedTotal) : "unknown tier"}${priceSaved ? "" : " (NOT SAVED: set it on the deal before taking payment)"}`],
+        ["Agreed total", usd(agreedTotal)],
+        ["Plan", planLine],
         ["Scope Lock item", record.itemId],
       ],
       link: { label: "Open Scope Locks board", url: mondayBoardUrl(SCOPE_BOARD_ID) },

@@ -28,7 +28,14 @@ export function tierName(label: string | null | undefined): string {
   return key ? TIER_CONFIG[key].name : label || "";
 }
 
-export function signUrl(o: { ref: string; itemId: string; email: string; tierLabel: string }): string {
+export function signUrl(o: {
+  ref: string;
+  itemId: string;
+  email: string;
+  tierLabel: string;
+  /** The plan they picked, so the sign page starts on it. They can change it there. */
+  plan?: string | null;
+}): string {
   const q = new URLSearchParams({
     ref: o.ref,
     item: o.itemId,
@@ -36,6 +43,7 @@ export function signUrl(o: { ref: string; itemId: string; email: string; tierLab
     c: "USD",
     e: o.email,
   });
+  if (o.plan) q.set("p", o.plan);
   return `${SITE_URL}/sign?${q}`;
 }
 

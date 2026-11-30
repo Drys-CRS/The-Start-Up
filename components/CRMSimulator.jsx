@@ -1497,7 +1497,7 @@ export default function CRMSimulator() {
           <h2 className="text-2xl font-semibold tracking-tight mb-2">Three types of systems. One team. 30 days to live.</h2>
           <p className="text-slate-600 dark:text-slate-400 mb-7 max-w-2xl">
             Every system is custom-scoped to your business, built in 30 days, and handed over with full documentation.
-            No vendor lock-in, no subscriptions for the system itself. You own it on day one.
+            You own the system once it&apos;s paid for, and a monthly plan keeps it secure and running.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {SERVICE_CARDS.map((card, i) => (

@@ -71,26 +71,64 @@ export async function claimEvent(eventId: string): Promise<{ ok: boolean; claime
 }
 
 /**
- * The total the customer signed for, or null when none was saved: they have not
- * signed yet, or they signed before 30 November 2026, when we started saving it.
+ * What the customer signed for. terms is null when we have no record of the
+ * deal. Its totalUsd is null until they sign, and on deals signed before 30
+ * November 2026, when we started saving it. Its planTier is null on deals
+ * signed before builds came with a plan.
+ *
  * ok is false when we could not find out, and then nobody should be charged.
  */
-export async function getAgreedTotal(mondayItemId: string): Promise<{ ok: boolean; totalUsd: number | null }> {
-  if (!dbConfigured()) return { ok: true, totalUsd: null };
+export type AgreedTerms = {
+  id: string;
+  refNo: string;
+  totalUsd: number | null;
+  planTier: string | null;
+  planPriceUsd: number | null;
+  termsVersion: string | null;
+};
+
+const positive = (v: unknown): number | null => (v != null && Number(v) > 0 ? Number(v) : null);
+
+export async function getAgreedTerms(mondayItemId: string): Promise<{ ok: boolean; terms: AgreedTerms | null }> {
+  if (!dbConfigured()) return { ok: true, terms: null };
   const client = supabase();
-  if (!client) return { ok: false, totalUsd: null };
+  if (!client) return { ok: false, terms: null };
   try {
     const { data, error } = await client
       .from("scope_locks")
-      .select("amount_usd")
+      .select("id, ref_no, amount_usd, plan_tier, plan_price_usd, terms_version")
       .eq("monday_item_id", mondayItemId)
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    const total = data?.amount_usd == null ? null : Number(data.amount_usd);
-    return { ok: true, totalUsd: total && total > 0 ? total : null };
+    if (!data) return { ok: true, terms: null };
+    return {
+      ok: true,
+      terms: {
+        id: data.id,
+        refNo: data.ref_no,
+        totalUsd: positive(data.amount_usd),
+        planTier: data.plan_tier || null,
+        planPriceUsd: positive(data.plan_price_usd),
+        termsVersion: data.terms_version || null,
+      },
+    };
   } catch (e) {
-    console.error("billing: getAgreedTotal failed", mondayItemId, e);
-    return { ok: false, totalUsd: null };
+    console.error("billing: getAgreedTerms failed", mondayItemId, e);
+    return { ok: false, terms: null };
   }
+}
+
+/** Has this part of the deal already been paid for, in a different checkout?
+ *  Throws when it cannot tell. */
+export async function paidElsewhere(scopeLockId: string, kind: string, sessionId: string): Promise<boolean> {
+  const client = supabase();
+  if (!client) throw new Error("Supabase is not configured");
+  const { data, error } = await client
+    .from("payments")
+    .select("stripe_session_id")
+    .eq("scope_lock_id", scopeLockId)
+    .eq("kind", kind);
+  if (error) throw error;
+  return (data || []).some((p: any) => p.stripe_session_id && p.stripe_session_id !== sessionId);
 }

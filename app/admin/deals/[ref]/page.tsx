@@ -81,6 +81,13 @@ export default async function AdminDeal({ params }: { params: { ref: string } })
         {isReview ? <Fact label="Type of firm" value={deal.vertical} /> : <Fact label="Signed" value={deal.signed_at ? `${day(deal.signed_at)}${deal.signature_name ? ` by ${deal.signature_name}` : ""}` : "Not signed"} />}
         <Fact label="Paid to date" value={payments.length ? money(paidCents) : "—"} />
         <Fact label="Agreed total" value={usd(deal.amount_usd)} />
+        {!isReview && (
+          <Fact
+            label="Plan in the agreement"
+            value={deal.plan_tier ? `${planName(deal.plan_tier)}${deal.plan_price_usd ? `, ${usd(deal.plan_price_usd)} a month` : ", not signed yet"}` : "None"}
+          />
+        )}
+        {deal.warranty_ends_at ? <Fact label="Warranty ends" value={day(deal.warranty_ends_at)} /> : null}
       </div>
 
       <DealActions refNo={deal.ref_no} kind={deal.kind} stage={deal.stage} email={deal.email}

@@ -5,13 +5,13 @@ import { track } from "@vercel/analytics/server";
 import { sendPlanStarted, sendStatusEmail, sendTeamAlert } from "@/lib/email";
 import { mondayBoardUrl } from "@/lib/links";
 import {
-  PLAN_PURPOSE, dealForPlan, hasPaymentProblem, invoiceSubscriptionId, isLive, planName, plansForDeal,
+  HANDOVER_PURPOSE, PLAN_PURPOSE, dealForPlan, hasPaymentProblem, invoiceSubscriptionId, isLive, planName, plansForDeal,
   recordPlanInvoice, syncPlanFromStripe, type PlanRow,
 } from "@/lib/managed-plans";
 import { SITE_URL } from "@/lib/site";
 import { dbConfigured, findScopeLock, logActivity, recordPayment, updateScopeLock } from "@/lib/db";
-import { claimEvent, receiveEvent } from "@/lib/billing";
-import type { MilestoneKey } from "@/lib/pricing";
+import { claimEvent, paidElsewhere, receiveEvent } from "@/lib/billing";
+import { warrantyEnd, type MilestoneKey } from "@/lib/pricing";
 import { STAGE_AFTER_PAYMENT } from "@/lib/status";
 
 export const runtime = "nodejs";
@@ -110,18 +110,23 @@ async function handlePlanEvent(event: Stripe.Event) {
   return received();
 }
 
+// The plan a checkout started, and any other live plans on the same deal. Throws
+// when it cannot be read, so the event is sent again.
+async function planFromCheckout(session: Stripe.Checkout.Session): Promise<{ plan: PlanRow; others: PlanRow[] }> {
+  const subscriptionId =
+    typeof session.subscription === "string" ? session.subscription : session.subscription?.id || "";
+  const plan = subscriptionId ? await syncPlanFromStripe(subscriptionId) : null;
+  if (!plan) throw new Error(`no plan for session ${session.id}`);
+  const others = (await plansForDeal(plan.scope_lock_id)).filter(p => p.id !== plan.id && isLive(p));
+  return { plan, others };
+}
+
 // A plan bought through checkout. This sends the welcome. The payment itself is
 // recorded from its invoice, in handlePlanEvent.
 async function handlePlanCheckout(event: Stripe.Event, session: Stripe.Checkout.Session) {
-  const subscriptionId =
-    typeof session.subscription === "string" ? session.subscription : session.subscription?.id || "";
-
-  let plan: PlanRow | null = null;
-  let others: PlanRow[] = [];
+  let started: Awaited<ReturnType<typeof planFromCheckout>>;
   try {
-    plan = subscriptionId ? await syncPlanFromStripe(subscriptionId) : null;
-    if (!plan) throw new Error(`no plan for session ${session.id}`);
-    others = (await plansForDeal(plan.scope_lock_id)).filter(p => p.id !== plan!.id && isLive(p));
+    started = await planFromCheckout(session);
   } catch (e) {
     console.error("stripe webhook: plan checkout failed", session.id, e);
     return retry();
@@ -131,6 +136,12 @@ async function handlePlanCheckout(event: Stripe.Event, session: Stripe.Checkout.
   if (!claim.ok) return retry();
   if (!claim.claimed) return received();
 
+  await announcePlan(started.plan, started.others, session.id);
+  return received();
+}
+
+// Call once per plan, after claiming the event. Never throws.
+async function announcePlan(plan: PlanRow, others: PlanRow[], sessionId: string) {
   const deal = await dealForPlan(plan);
   const price = usdCents(plan.amount_cents);
   try {
@@ -139,7 +150,7 @@ async function handlePlanCheckout(event: Stripe.Event, session: Stripe.Checkout.
       scopeLockId: plan.scope_lock_id,
       actor: "customer",
       body: `Started the ${planName(plan.tier)} plan (${price} a month)`,
-      data: { subscription: plan.stripe_subscription_id, session: session.id },
+      data: { subscription: plan.stripe_subscription_id, session: sessionId },
     });
     await Promise.allSettled([
       sendPlanStarted({
@@ -177,7 +188,6 @@ async function handlePlanCheckout(event: Stripe.Event, session: Stripe.Checkout.
   } catch (e) {
     console.error("plan checkout side-effect failed", e);
   }
-  return received();
 }
 
 export async function POST(req: NextRequest) {
@@ -216,8 +226,9 @@ export async function POST(req: NextRequest) {
 
     // Completed is not the same as paid: a delayed payment method completes
     // checkout first and settles, or fails, later. Only money that has arrived
-    // may move a deal forward. A subscription on trial has nothing to pay yet.
-    if (session.mode !== "subscription" && session.payment_status !== "paid") {
+    // may move a deal forward. Plans on their own follow their invoices instead.
+    const handover = session.metadata?.purpose === HANDOVER_PURPOSE;
+    if ((session.mode !== "subscription" || handover) && session.payment_status !== "paid") {
       console.warn("stripe webhook: checkout completed but unpaid", session.id, session.payment_status);
       return received();
     }
@@ -230,91 +241,81 @@ export async function POST(req: NextRequest) {
       return handlePlanCheckout(event, session);
     }
 
-    // The optional $150 support plan is a subscription checkout, not a build milestone.
-    // Without this guard it falls through as a "deposit" and marks the Scope Lock
-    // "Deposit Paid" even though no deposit was paid.
-    if (session.mode === "subscription") {
-      const monthlyDeal = scopeLockId ? await findScopeLock({ mondayItemId: scopeLockId }) : null;
-      const saved = await recordPayment({
-        stripeSessionId: session.id,
-        kind: "monthly",
-        scopeLockId: monthlyDeal?.id || null,
-        mondayItemId: scopeLockId,
-        amountCents: session.amount_total ?? null,
-        currency: session.currency || "usd",
-        customerEmail,
-      });
-      if (!saved && dbConfigured()) return retry();
-
+    // We start no other kind of subscription. Without this, one would count as a
+    // build deposit. It could be an old $150 support checkout finished late.
+    if (session.mode === "subscription" && !handover) {
       const claim = await claimEvent(event.id);
       if (!claim.ok) return retry();
-      if (!claim.claimed) return received();
-
-      if (scopeLockId) {
-        await addUpdateToItem(
-          scopeLockId,
-          `<strong>Monthly plan started</strong><br>Stripe session: ${session.id}`,
-        );
-      }
-      if (monthlyDeal?.id) {
-        await logActivity({
-          kind: "payment",
-          scopeLockId: monthlyDeal.id,
-          actor: "customer",
-          body: "Started the monthly support plan",
-          data: { session: session.id },
-        });
-      }
-      await Promise.allSettled([
-        sendTeamAlert({
-          subject: "Monthly plan started",
-          heading: "A customer started the monthly plan",
+      if (claim.claimed) {
+        await sendTeamAlert({
+          subject: "ACTION NEEDED: a subscription we don't recognise was started",
+          heading: "Someone started a subscription we don't sell",
           rows: [
             ["Email", customerEmail],
-            ["Scope Lock item", scopeLockId],
             ["Stripe session", session.id],
+            ["What to do", "Find it in Stripe, then cancel and refund it if it shouldn't exist."],
           ],
-          link: { label: "Open Scope Locks board", url: mondayBoardUrl(SCOPE_BOARD_ID) },
-        }),
-        track("Monthly Plan Started"),
-      ]);
+        });
+      }
       return received();
     }
 
     const stageLabel = STAGE_AFTER_PAYMENT[paymentType];
     if (scopeLockId && stageLabel) {
-      try {
-        await setSimpleColumn(SCOPE_BOARD_ID, scopeLockId, SCOPE.stage, stageLabel);
-      } catch (e) {
-        console.error("Monday update failed", e);
-        return retry();
-      }
+      // A handover takes the balance and the first month of the plan together.
+      // Only the balance belongs to the build: the plan's share is recorded
+      // from its invoice.
+      const amountCents = handover ? Number(session.metadata?.balance_cents) || 0 : session.amount_total ?? null;
 
       // Look up the stored ref from the Monday item so the email can link the
       // customer straight to /status?ref=…
       const record = await getScopeById(scopeLockId).catch(() => null);
       const ref = record?.ref || "";
       const paidAt = new Date(event.created * 1000).toISOString();
-
       const deal = await findScopeLock({ mondayItemId: scopeLockId, refNo: ref });
+
+      // Two checkouts can be open at once, and both can be paid. The second is
+      // recorded but never moves the deal, which may be further on by now.
+      let paidTwice = false;
+      let started: Awaited<ReturnType<typeof planFromCheckout>> | null = null;
+      try {
+        if (deal?.id) paidTwice = await paidElsewhere(deal.id, paymentType, session.id);
+        if (handover) started = await planFromCheckout(session);
+      } catch (e) {
+        console.error("stripe webhook: could not check the payment", session.id, e);
+        return retry();
+      }
+
+      if (!paidTwice) {
+        try {
+          await setSimpleColumn(SCOPE_BOARD_ID, scopeLockId, SCOPE.stage, stageLabel);
+        } catch (e) {
+          console.error("Monday update failed", e);
+          return retry();
+        }
+      }
+
       const saved = await recordPayment({
         stripeSessionId: session.id,
         kind: paymentType,
         scopeLockId: deal?.id || null,
         mondayItemId: scopeLockId,
-        amountCents: session.amount_total ?? null,
+        amountCents,
         currency: session.currency || "usd",
         customerEmail,
-        raw: { stage: stageLabel },
+        raw: { stage: stageLabel, handover, paidTwice },
       });
       if (!saved && dbConfigured()) return retry();
 
-      if (deal?.id) {
+      if (deal?.id && !paidTwice) {
+        const deliveredAt = deal.delivered_at || paidAt;
         const updated = await updateScopeLock(deal.id, {
           stage: stageLabel,
           // The first payment on the deal. For a review, that is the only one.
           ...(paymentType === "deposit" || paymentType === "full" ? { depositPaidAt: paidAt } : {}),
-          ...(paymentType === "balance" ? { deliveredAt: paidAt } : {}),
+          ...(paymentType === "balance"
+            ? { deliveredAt, warrantyEndsAt: deal.warranty_ends_at || warrantyEnd(deliveredAt) }
+            : {}),
         });
         if (!updated) return retry();
       }
@@ -325,9 +326,41 @@ export async function POST(req: NextRequest) {
 
       // Everything below is best-effort: a successful payment must never become
       // a webhook 500 because an update or email failed.
-      const amount = session.amount_total != null
-        ? `${(session.amount_total / 100).toFixed(2)} ${session.currency?.toUpperCase()}`
+      const amount = amountCents != null
+        ? `${(amountCents / 100).toFixed(2)} ${session.currency?.toUpperCase()}`
         : "—";
+
+      if (started) await announcePlan(started.plan, started.others, session.id);
+
+      if (paidTwice) {
+        // Never refunded automatically: a person decides which one to keep.
+        try {
+          if (deal?.id) {
+            await logActivity({
+              kind: "payment",
+              scopeLockId: deal.id,
+              actor: "customer",
+              body: `Paid the ${paymentType} payment a second time (${amount})`,
+              data: { paymentType, session: session.id },
+            });
+          }
+          await sendTeamAlert({
+            subject: `ACTION NEEDED: ${ref || customerEmail} paid the ${paymentType} payment twice`,
+            heading: "A client has paid the same amount twice",
+            ref,
+            rows: [
+              ["Reference", ref],
+              ["Email", customerEmail],
+              ["Second payment", amount],
+              ["Stripe session", session.id],
+              ["What to do", "Check both payments in Stripe and refund the extra one."],
+            ],
+          });
+        } catch (e) {
+          console.error("repeat payment alert failed", e);
+        }
+        return received();
+      }
 
       try {
         await addUpdateToItem(

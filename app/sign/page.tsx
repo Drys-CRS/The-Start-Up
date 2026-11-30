@@ -1,8 +1,8 @@
 "use client";
 import { track } from "@vercel/analytics";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle, AlertCircle, Loader2, CreditCard, ShieldCheck, RefreshCw } from "lucide-react";
-import { priceFor, usd, type TierKey } from "@/lib/pricing";
+import { CheckCircle, AlertCircle, Loader2, CreditCard, ShieldCheck } from "lucide-react";
+import { BUSINESS_HOURS, PLANS, PLAN_MIN_MONTHS, WARRANTY_DAYS, priceFor, usd, type PlanKey, type TierKey } from "@/lib/pricing";
 
 type Stage = "form" | "signing" | "signed" | "paying" | "error";
 
@@ -32,8 +32,9 @@ const amountsFor = (tier: string) => {
 
 
 const KEY_TERMS = [
-  "The investment amount and payment schedule as outlined in your proposal",
-  "The 30-day build commitment and 60–90 day support period",
+  "The total and payment schedule shown above",
+  "The monthly plan you choose above, starting at delivery",
+  `The delivery terms in your proposal, and a ${WARRANTY_DAYS}-day warranty on what we deliver`,
   "All Terms & Conditions including scope, confidentiality, and liability",
   "Ownership of all deliverables transfers to you upon final payment",
 ];
@@ -44,7 +45,7 @@ export default function SignPage() {
   const [tier,        setTier]        = useState("promo");
   const cur = "USD";
   const [email,       setEmail]       = useState("");
-  const [monthlyOptIn, setMonthlyOptIn] = useState(false);
+  const [plan,        setPlan]        = useState<PlanKey | "">("");
 
   const [name,   setName]   = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -60,6 +61,8 @@ export default function SignPage() {
     setItem(p.get("item") || "");
     setTier(p.get("t")    || "promo");
     setEmail(p.get("e")   || "");
+    const wanted = p.get("p") || "";
+    if (Object.keys(PLANS).includes(wanted)) setPlan(wanted as PlanKey);
   }, []);
 
   // The signature is drawn onto white paper rather than onto the page.
@@ -115,14 +118,14 @@ export default function SignPage() {
   }, [name]);
 
   async function submitSignature() {
-    if (!name.trim() || !agreed) return;
+    if (!name.trim() || !agreed || !plan) return;
     setStage("signing");
     try {
       const sigDataUrl = canvasRef.current!.toDataURL("image/png");
       const res = await fetch("/api/sign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ref, item, name, sigDataUrl, tier, cur, email }),
+        body: JSON.stringify({ ref, item, name, sigDataUrl, email, plan }),
       });
       if (res.ok) { track("Agreement Signed"); setStage("signed"); }
       else {
@@ -154,28 +157,9 @@ export default function SignPage() {
     }
   }
 
-  async function startMonthlyPlan() {
-    setStage("paying");
-    track("Checkout Started", { type: "monthly" });
-    const res = await fetch("/api/checkout/subscription", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, ref, item }),
-    });
-    if (res.ok) {
-      const { url } = await res.json();
-      window.location.href = url;
-    } else {
-      setErrMsg("Could not start subscription. Please contact us directly.");
-      setStage("error");
-    }
-  }
-
   const amountInfo = amountsFor(tier);
   const ai = amountInfo; // shorthand
-  // Matches the trial length set in /api/checkout/subscription.
-  const supportWindow = tier === "premium" ? "120" : "90";
-  const canSign    = name.trim().length > 0 && agreed;
+  const canSign    = name.trim().length > 0 && agreed && !!plan;
 
   // ── Signed success + payment ───────────────────────────────────────────────
   if (stage === "signed" || stage === "paying") {
@@ -196,7 +180,8 @@ export default function SignPage() {
             <Row label="Reference" value={ref || "—"} />
             <Row label="Signed by" value={name} />
             <Row label="Date"      value={new Date().toLocaleDateString("en-US", { day: "2-digit", month: "long", year: "numeric" })} />
-            <Row label="Package"   value={TIER_LABEL[tier] ?? tier} last />
+            <Row label="Package"   value={TIER_LABEL[tier] ?? tier} last={!plan} />
+            {plan && <Row label="Plan, from delivery" value={`${PLANS[plan].name}, ${usd(PLANS[plan].monthlyUsd)} a month`} last />}
           </div>
 
           <div style={{ borderTop: `1.5px solid var(--c-border)`, paddingTop: "1.5rem" }}>
@@ -225,55 +210,15 @@ export default function SignPage() {
               </div>
             </div>
 
-            {/* Monthly plan opt-in */}
-                <div style={{ border: `1.5px solid ${monthlyOptIn ? TEAL : "var(--c-border)"}`,
-                  borderRadius: 10, padding: "0.85rem 1rem", marginBottom: "1rem", transition: "border-color 0.2s" }}>
-                  <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
-                    <input type="checkbox" checked={monthlyOptIn} onChange={e => setMonthlyOptIn(e.target.checked)}
-                      style={{ marginTop: 3, accentColor: TEAL, width: 15, height: 15, flexShrink: 0 }} />
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: "var(--c-dark)", marginBottom: 2 }}>
-                        Add Ongoing Support
-                      </div>
-                      <div style={{ fontSize: 12, color: "var(--c-mid)", lineHeight: 1.5 }}>
-                        Keep your system running after your included support period ends. This subscription only starts {supportWindow} days from now, after your build and included support. <strong>Nothing is charged today or during your build.</strong>
-                      </div>
-                    </div>
-                  </label>
-
-                  {monthlyOptIn && (
-                    <div style={{ marginTop: "0.85rem", paddingTop: "0.75rem", borderTop: `1px solid var(--c-border)`,
-                      display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <div>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--c-mid)" }}>Ongoing Support</span>
-                        <div style={{ fontSize: 11, color: "var(--c-light)", marginTop: 1 }}>First charge {supportWindow} days from now</div>
-                      </div>
-                      <span style={{ fontSize: 14, fontWeight: 800, color: TEAL }}>$150/mo</span>
-                    </div>
-                  )}
-                </div>
-
             <button
               onClick={startPayment}
               disabled={stage === "paying"}
-              style={{ ...S.btn, background: TEAL, color: "#fff", cursor: "pointer", marginBottom: monthlyOptIn ? "0.6rem" : 0 }}
+              style={{ ...S.btn, background: TEAL, color: "#fff", cursor: "pointer" }}
             >
               {stage === "paying"
                 ? <><Loader2 size={17} style={{ animation: "spin 1s linear infinite" }} /> Redirecting…</>
                 : <><CreditCard size={17} /> Pay {ai.deposit} deposit</>}
             </button>
-
-            {monthlyOptIn && (
-              <button
-                onClick={startMonthlyPlan}
-                disabled={stage === "paying"}
-                style={{ ...S.btn, background: "var(--c-subtle)", color: TEAL, border: `1.5px solid ${TEAL}40`, cursor: "pointer" }}
-              >
-                {stage === "paying"
-                  ? <><Loader2 size={17} style={{ animation: "spin 1s linear infinite" }} /> Redirecting…</>
-                  : <><RefreshCw size={17} /> Activate post-support subscription ($150/mo)</>}
-              </button>
-            )}
 
             <p style={{ color: "var(--c-light)", fontSize: 11, textAlign: "center", marginTop: "0.6rem" }}>
               Secured by Stripe, SSL encrypted
@@ -342,19 +287,33 @@ export default function SignPage() {
           </div>
         </div>
 
-        {/* Monthly plan preview */}
-        <div style={{ background: "var(--c-subtle)", border: `1.5px solid var(--c-border)`,
-          borderRadius: 10, padding: "0.85rem 1.25rem", marginBottom: "1.5rem" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-            <RefreshCw size={14} color={TEAL} />
-            <span style={{ fontSize: 12, fontWeight: 700, color: TEAL, letterSpacing: 0.5 }}>OPTIONAL: ONGOING SUPPORT</span>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "0.35rem 0" }}>
-            <span style={{ fontSize: 12, color: "var(--c-mid)" }}>Ongoing Support</span>
-            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--c-mid)" }}>$150/mo</span>
+        {/* Every build comes with a plan. It starts at delivery. */}
+        <div role="radiogroup" aria-label="Monthly plan" style={{ marginBottom: "1.5rem" }}>
+          <p style={{ fontSize: 13, color: "var(--c-mid)", margin: "0 0 0.5rem", fontWeight: 600 }}>
+            Your monthly plan, from delivery
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8 }}>
+            {(Object.keys(PLANS) as PlanKey[]).map(key => {
+              const p = PLANS[key];
+              const on = plan === key;
+              return (
+                <button key={key} type="button" role="radio" aria-checked={on} onClick={() => setPlan(key)}
+                  style={{ textAlign: "left", borderRadius: 10, padding: "0.8rem 1rem", cursor: "pointer", fontFamily: "inherit",
+                    border: `2px solid ${on ? TEAL : "var(--c-border)"}`, background: "var(--c-subtle)" }}>
+                  <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, fontWeight: 700, color: "var(--c-dark)" }}>
+                    <span>{p.name}</span><span>{usd(p.monthlyUsd)}/mo</span>
+                  </span>
+                  <span style={{ display: "block", fontSize: 11, lineHeight: 1.5, color: "var(--c-mid)", marginTop: 4 }}>
+                    {p.improvementsPerMonth} improvements a month. {p.responseLabel}.{p.quarterlyRoadmap ? " A roadmap every quarter." : ""}
+                  </span>
+                </button>
+              );
+            })}
           </div>
           <p style={{ fontSize: 11, color: "var(--c-light)", margin: "0.5rem 0 0", lineHeight: 1.5 }}>
-            Optional subscription you can activate after signing. Billing only begins once your included support period ends. Nothing extra is charged today.
+            Covers hosting, security updates and backups. Nothing monthly is charged until delivery. Then there&apos;s a{" "}
+            {PLAN_MIN_MONTHS}-month minimum, and after that it continues month to month until you cancel. Business
+            hours: {BUSINESS_HOURS.label}. See the <a href="/terms" target="_blank" style={{ color: TEAL }}>Terms</a>.
           </p>
         </div>
 
@@ -392,7 +351,7 @@ export default function SignPage() {
           <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)}
             style={{ marginTop: 3, accentColor: TEAL, width: 15, height: 15, flexShrink: 0 }} />
           <span style={{ fontSize: 13, color: "var(--c-mid)", lineHeight: 1.5 }}>
-            I have read and understood the Terms &amp; Conditions in this proposal, including that third-party subscriptions and tool costs (hosting, your CRM platform, APIs, etc.) are my responsibility and are not included in the project fee. I agree that this digital signature constitutes a legally binding acceptance of all terms.
+            I have read and understood the Terms &amp; Conditions in this proposal, including that other companies&apos; tools (such as my CRM and paid APIs) are my responsibility and aren&apos;t included. I agree to the monthly plan I chose above. Its first payment is charged at delivery together with my final balance, and it then renews every month until I cancel, with a {PLAN_MIN_MONTHS}-month minimum. I agree that this digital signature constitutes a legally binding acceptance of all terms.
           </span>
         </label>
 

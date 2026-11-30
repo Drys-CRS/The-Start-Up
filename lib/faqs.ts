@@ -1,4 +1,4 @@
-import { ADVANCED, priceFor, usd } from "@/lib/pricing";
+import { ADVANCED, BUSINESS_HOURS, PLANS, PLAN_MIN_MONTHS, WARRANTY_DAYS, priceFor, usd } from "@/lib/pricing";
 
 // Plain-language answers, straight punctuation, no em dashes. Facts here are
 // load-bearing: the prices and the payment milestones must match the sign page,
@@ -19,7 +19,7 @@ const FAQ_LIST = (p: ReturnType<typeof priceFor>) => [
   },
   {
     q: "What if it's not done in 30 days?",
-    a: "If we miss and the reason sits with us, you get another 30 days of support at no charge. That is written into the agreement before anyone starts building.",
+    a: "If we miss and the reason sits with us, the first month of your plan is free. That is written into the agreement before anyone starts building.",
   },
   {
     q: "Do we own what you build?",
@@ -29,7 +29,7 @@ const FAQ_LIST = (p: ReturnType<typeof priceFor>) => [
     q: "What does it cost?",
     a:
       `One build fee of ${usd(p.total)}.` +
-      ` A payment plan is included at no extra cost: ${usd(p.deposit)} to start, ${usd(p.mvp)} once you approve the MVP plan, ${usd(p.balance)} on delivery. The fee covers the 30-day build and 60 days of support afterwards. Once the free support ends you can opt in to a $150/month retainer to keep the system maintained, and you pay for any third-party tools at cost. Both are optional and neither is charged during the build.`,
+      ` A payment plan is included at no extra cost: ${usd(p.deposit)} to start, ${usd(p.mvp)} once you approve the MVP plan, ${usd(p.balance)} on delivery. Every build also comes with a monthly plan that starts at delivery: ${Object.values(PLANS).map(x => `${x.name} at ${usd(x.monthlyUsd)} a month`).join(" or ")}, with a ${PLAN_MIN_MONTHS}-month minimum. Nothing monthly is charged before delivery, and you pay for third-party tools at cost.`,
   },
   {
     q: "We do not want to replace our systems. Can you just connect them?",
@@ -44,8 +44,12 @@ const FAQ_LIST = (p: ReturnType<typeof priceFor>) => [
     a: "We pick per build. For pipeline work that means whichever platform your team will adopt fastest and that handles the automations you need. For portals, booking systems and dashboards, whatever the requirement calls for. We are not tied to a vendor and you are not locked in, because you own the result either way.",
   },
   {
-    q: "What does the support period actually cover?",
-    a: "We fix what breaks, adjust flows once your team is actually using the system, run extra training sessions, and answer questions. The same people who built it, for 60 days. It is not a ticket queue.",
+    q: "What does the monthly plan cover?",
+    a: `Hosting on our standard setup, security updates, backups, a monthly security check you can see in your portal, fixes when the AI models or APIs it uses change, and a set number of improvements: ${Object.values(PLANS).map(x => `${x.improvementsPerMonth} a month on ${x.name}`).join(", ")}. An improvement is one small, self-contained change, and anything bigger is quoted first. ${Object.values(PLANS).map(x => `${x.name}: ${x.responseLabel.charAt(0).toLowerCase()}${x.responseLabel.slice(1)}`).join(". ")}. Reply times count business hours only: ${BUSINESS_HOURS.label}. There is no out-of-hours cover.`,
+  },
+  {
+    q: "What if something we paid for doesn't work?",
+    a: `For ${WARRANTY_DAYS} days after delivery we fix it free. The warranty covers faults in what we delivered. It does not cover new features, or problems caused by changes somebody else made.`,
   },
   {
     q: "How complex can the system be?",
@@ -74,12 +78,12 @@ const FAQ_LIST = (p: ReturnType<typeof priceFor>) => [
     a: "Small clarifications, yes. Anything that adds real work moves the date, and we will tell you that at the time rather than afterwards. That is what your Build Plan is for. New requirements go on the roadmap instead of quietly stretching the project.",
   },
   {
-    q: "What happens after the support period ends?",
-    a: "You have the documentation and a system your team can run and change. If you want us to stay on, there is a retainer or a second phase. There is no lock-in, and a good number of clients run it themselves from handover.",
+    q: "Can we cancel the plan, or move the system?",
+    a: `Yes. After the ${PLAN_MIN_MONTHS}-month minimum you can cancel anytime in your portal, and the plan ends at the end of the month you have paid for. Ask within 30 days and we hand over the system and its data so you can run them yourself or move them to someone else. You own the system either way, once the build is paid for.`,
   },
   {
     q: "Who pays for the tools and subscriptions?",
-    a: "You do, and you will know exactly what they are before you sign. Every build comes with a breakdown of every tool the system depends on, with estimated monthly and annual costs. Typically that is your CRM workspace, hosting, a domain, payment processing fees and any API subscriptions. These are standard SaaS costs you would pay whoever built your system, and they are not part of our fee.",
+    a: "You do, and you will know exactly what they are before you sign. Every build comes with a breakdown of every tool the system depends on, with estimated monthly and annual costs. Typically that is your CRM workspace, a domain, payment processing fees and any API subscriptions. You would pay these whoever built your system, and they are not part of our fee or your plan. Hosting on our standard setup is included while you are on a plan.",
   },
   {
     q: "Is the free audit actually free?",

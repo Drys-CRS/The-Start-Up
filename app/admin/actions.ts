@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { findScopeLock, latestMailboxMessage, logActivity, updateScopeLock } from "@/lib/db";
 import { sendAsSupport, graphConfigured, SUPPORT_MAILBOX } from "@/lib/graph";
-import { sendBuildPlanConfirmation, sendReviewConfirmation } from "@/lib/email";
-import { dealKind, payUrl, signUrl } from "@/lib/links";
+import { sendBuildPlanConfirmation, sendReviewConfirmation, sendStatusEmail } from "@/lib/email";
+import { dealKind, payUrl, signUrl, tierKey } from "@/lib/links";
+import { TIER_CONFIG, warrantyEnd } from "@/lib/pricing";
 import { SCOPE, SCOPE_BOARD_ID, setSimpleColumn } from "@/lib/monday";
-import { isDelivered, isReviewPaid, stagesFor } from "@/lib/status";
+import { isDelivered, isReviewPaid, paymentDue, stagesFor } from "@/lib/status";
 
 // Actions available from a deal page. These run server-side inside /admin, which
 // middleware.ts protects with the admin password, so the browser's credentials cover
@@ -76,6 +77,14 @@ export async function changeStage(refNo: string, stage: string): Promise<ActionR
   const kind = dealKind(deal.tier);
   if (!stagesFor(kind).includes(label)) return { ok: false, message: `"${label}" isn't a stage for a ${kind}.` };
 
+  // Moving a build to one of these two stages asks the client for money.
+  const due = paymentDue(label);
+  const asksForPayment = due === "mvp" || due === "balance";
+  const tier = tierKey(deal.tier || "");
+  if (asksForPayment && !(tier && TIER_CONFIG[tier].schedule.some(m => m.key === due))) {
+    return { ok: false, message: `This package has no payment due at "${label}".` };
+  }
+
   try {
     await setSimpleColumn(SCOPE_BOARD_ID, deal.monday_item_id, SCOPE.stage, label);
   } catch (e) {
@@ -85,10 +94,13 @@ export async function changeStage(refNo: string, stage: string): Promise<ActionR
 
   // Only the final payment used to set the delivery date, so a deal delivered
   // any other way, such as one paid by wire, never had one.
+  const deliveredAt = isDelivered(label) ? deal.delivered_at || new Date().toISOString() : null;
   await updateScopeLock(deal.id, {
     stage: label,
-    ...(isDelivered(label) && !deal.delivered_at ? { deliveredAt: new Date().toISOString() } : {}),
+    ...(deliveredAt ? { deliveredAt } : {}),
+    ...(deliveredAt && kind === "build" && !deal.warranty_ends_at ? { warrantyEndsAt: warrantyEnd(deliveredAt) } : {}),
   });
+  const emailed = asksForPayment ? await sendStatusEmail({ to: deal.email, stageLabel: label, ref: deal.ref_no }) : false;
   await logActivity({
     kind: "stage_change",
     scopeLockId: deal.id,
@@ -97,6 +109,14 @@ export async function changeStage(refNo: string, stage: string): Promise<ActionR
     data: { stage: label },
   });
   refresh(refNo);
+  if (asksForPayment) {
+    return emailed
+      ? { ok: true, message: `Stage is now ${label}. The client has been emailed to pay in their portal.` }
+      : { ok: false, message: `Stage is now ${label}, but the email to the client failed. Reply to them yourself.` };
+  }
+  if (label === "Delivered" && deal.plan_tier) {
+    return { ok: true, message: "Stage is now Delivered. This doesn't start their plan, so if they paid by wire, email them the plan offer." };
+  }
   return { ok: true, message: `Stage is now ${label}.` };
 }
 
@@ -115,7 +135,7 @@ export async function resendConfirmation(refNo: string): Promise<ActionResult> {
     ? await sendReviewConfirmation({ ...to, payUrl: payUrl({ itemId, email: deal.email }) })
     : await sendBuildPlanConfirmation({
         ...to,
-        signUrl: signUrl({ ref: deal.ref_no, itemId, email: deal.email, tierLabel: deal.tier || "" }),
+        signUrl: signUrl({ ref: deal.ref_no, itemId, email: deal.email, tierLabel: deal.tier || "", plan: deal.plan_tier }),
         tierLabel: deal.tier || "",
       });
 

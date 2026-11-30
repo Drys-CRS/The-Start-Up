@@ -34,8 +34,8 @@ const has = (hay: string, ...needles: string[]) => needles.some(n => hay.include
  *
  * Deliberately conservative and repetitive across builds: the thirty-day
  * promise only holds if the team is building on the same ground each time,
- * and the support period after it only holds if they can still read the
- * code. Novelty goes in the product, not the platform.
+ * and the monthly plan after it only pays if every client runs on a stack
+ * the team already knows. Novelty goes in the product, not the platform.
  */
 export function recommendStack(scope: BuildScope): Recommendation[] {
   const text = [scope.goal, scope.bottleneck, scope.workflow, scope.musthaves, scope.integrations]
@@ -204,7 +204,7 @@ You are building a production system for ${client}. It ships in 30 days and the 
 
 ## Stack, and why
 
-Use this stack. It is what we deploy and support, and the support period after delivery depends on the team being able to read it.
+Use this stack. Every client's system runs on it, and from delivery we host, patch and support this one on a monthly plan. Anything unusual costs us time every month.
 
 | Area | Use | Why |
 |---|---|---|
@@ -220,6 +220,13 @@ Deviate only where the scope above makes one of these actively wrong, and say so
 4. **Webhooks are the payment truth.** Verify the signature, make handling idempotent on the provider's event id, and never mark anything paid from a redirect.
 5. **Write-through, not read-through.** When an external system is the place humans work, mirror into Postgres on write and read from the mirror.
 6. **Idempotent background jobs.** Anything on a cron must be safe to run twice in the same minute.
+7. **Built to be checked every month.** These match our monthly security check:
+   - Every record is checked against who is asking, on the server. A signed-out visitor sees none, and one client never sees another's.
+   - Each person has their own sign-in with the least access they need, and can be removed in one step.
+   - Every secret is in the host's environment settings and can be replaced without changing code.
+   - Dependencies are pinned, few, and still maintained.
+   - Backups run automatically, and the steps to restore one are written down and have been tried.
+   - Errors go to a log we can read without the client's help. It never contains passwords, keys or client records.
 
 ## Build order
 
@@ -234,6 +241,8 @@ Deviate only where the scope above makes one of these actively wrong, and say so
 ## Definition of done
 
 **Core system:** a member of the client's team completes the core workflow on production data without being talked through it.
+
+**Ready to run:** rule 7 has been checked item by item, with a restore actually tested.
 
 **AI layer:** each agent runs on a real trigger, writes its result where a human will see it, and has a spend cap and a failure path that leaves the system usable.
 

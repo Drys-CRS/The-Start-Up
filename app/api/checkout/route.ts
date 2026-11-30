@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveScopeLock } from "@/lib/monday";
 import { createCheckoutUrl } from "@/lib/payments";
-import { isDepositPaid, isReviewPaid } from "@/lib/status";
+import { isDepositPaid, isReviewPaid, paymentDue } from "@/lib/status";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -31,6 +31,14 @@ export async function POST(req: NextRequest) {
 
   if (paymentType === "full" && isReviewPaid(record.stageLabel)) {
     return NextResponse.json({ error: "This review has already been paid for." }, { status: 409 });
+  }
+
+  // Later payments follow the stage: the 80% once the MVP plan is ready, and the
+  // balance, which can start a plan, only when the build is ready to hand over.
+  // The deposit is looser, because it is paid seconds after signing, when the
+  // new stage may not have reached Monday yet.
+  if ((paymentType === "mvp" || paymentType === "balance") && paymentDue(record.stageLabel) !== paymentType) {
+    return NextResponse.json({ error: "That payment isn't due yet." }, { status: 409 });
   }
 
   let url: string | null = null;

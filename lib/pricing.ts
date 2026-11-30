@@ -126,7 +126,8 @@ export const PLANS: Record<PlanKey, Plan> = {
   },
 };
 
-/** Set to false to stop selling new plans. Existing ones keep running. */
+/** Set to false to stop selling plans in the portal. Plans already running, and
+ *  plans already signed for with a build, carry on. */
 export const PLANS_ON_SALE: boolean = true;
 
 /** Minimum term, then month to month. */
@@ -134,6 +135,10 @@ export const PLAN_MIN_MONTHS = 3;
 
 /** After delivery, defects in what we delivered are fixed free for this long. */
 export const WARRANTY_DAYS = 30;
+
+/** When the warranty ends for something delivered at this time. */
+export const warrantyEnd = (delivered: string): string =>
+  new Date(Date.parse(delivered) + WARRANTY_DAYS * 86_400_000).toISOString();
 
 /** Response targets count these hours only, skipping US federal holidays. */
 export const BUSINESS_HOURS = {

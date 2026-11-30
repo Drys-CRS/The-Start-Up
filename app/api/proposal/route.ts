@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { TIER_CONFIG, priceFor, usd, type TierKey } from "@/lib/pricing";
+import { BUSINESS_HOURS, PLANS, PLAN_MIN_MONTHS, TIER_CONFIG, WARRANTY_DAYS, priceFor, usd, type TierKey } from "@/lib/pricing";
+import { isPlanKey } from "@/lib/managed-plans";
 import { COMPANY, DIVISION_OF, addressOneLine } from "@/lib/company";
 import { rateLimit } from "@/lib/rate-limit";
 import { PDFDocument, StandardFonts, PageSizes, rgb, PDFName, PDFString, PDFArray } from "pdf-lib";
@@ -38,28 +39,31 @@ type TierDoc = {
   phases: Phase[];
 };
 
+// What follows every delivery.
+const AFTER_DELIVERY: Phase[] = [
+  ["Warranty", `${WARRANTY_DAYS} days`, "Faults in what we delivered are fixed free", false],
+  ["Monthly Plan", "From delivery", "Hosting, security updates, backups and improvements", true],
+];
+
 const TIERS: Record<string, TierDoc> = {
   [TIER_CONFIG.promo.value]: {
     label: TIER_CONFIG.promo.name,
     key: "promo",
-    period: "90 days total (30-day build - 60 days support FREE)",
-    features: "30-day build  -  60 days support FREE  -  Full handover documentation",
+    period: `30-day build, then a ${WARRANTY_DAYS}-day warranty and your monthly plan`,
+    features: "30-day build  -  Warranty  -  Full handover documentation",
     phases: [
       ["Build Phase", "Day 1-30", "System scoped, configured, tested, and delivered", false],
-      ["Support Phase", "Day 31-90", "Active support: training, optimisation, bug fixes", false],
-      ["Total Engagement", "90 days", "From signed agreement to end of support", true],
+      ...AFTER_DELIVERY,
     ],
   },
   Premium: {
     label: "Premium",
     key: "premium",
-    period: "120 days total (30-day build - 60 days support - +30 days FREE)",
-    features: "30-day build  -  60 days support  -  +30 days FREE  -  Full handover documentation",
+    period: `30-day build, then a ${WARRANTY_DAYS}-day warranty and your monthly plan`,
+    features: "30-day build  -  Warranty  -  Full handover documentation",
     phases: [
       ["Build Phase", "Day 1-30", "System scoped, configured, tested, and delivered", false],
-      ["Support Phase", "Day 31-90", "Active support: training, optimisation, bug fixes", false],
-      ["Free Support Extension", "Day 91-120", "30 additional days at no charge", false],
-      ["Total Engagement", "120 days", "From signed agreement to end of support", true],
+      ...AFTER_DELIVERY,
     ],
   },
   // No day-1-to-30 promise on the front of this one. The discovery is the
@@ -74,7 +78,7 @@ const TIERS: Record<string, TierDoc> = {
       ["Scoping Call", "Week 1", "Your systems, your workflow, and what access we need", false],
       ["Access Review", "Week 1-2", "What each vendor supports, and what has to be replicated", false],
       ["Integration Build", "From agreed start", "Connections and the AI layer, to the timeline set after the review", false],
-      ["Support Phase", "60 days from handover", "Active support: training, optimisation, fixes", false],
+      ...AFTER_DELIVERY,
     ],
   },
 };
@@ -130,6 +134,10 @@ export async function POST(req: NextRequest) {
   const money = priceFor(pkg.key);
   const price = `${usd(money.total)} flat`;
   const mondayItemId: string | undefined = b.mondayItemId;
+  const plan = isPlanKey(b.plan) ? PLANS[b.plan as keyof typeof PLANS] : null;
+  const planText = Object.values(PLANS)
+    .map(p => `${p.name}, ${usd(p.monthlyUsd)} a month, ${p.improvementsPerMonth} improvements a month, ${p.responseLabel.toLowerCase()}`)
+    .join("; or ");
 
   // Reuse the Build Plan's ref so the proposal, signature, and /status all agree.
   const refNo = (typeof b.refNo === "string" && b.refNo) || `SL-${Date.now().toString().slice(-8)}`;
@@ -146,7 +154,7 @@ export async function POST(req: NextRequest) {
   const host    = req.headers.get("host") || "the-start-up-eight.vercel.app";
   const proto   = host.startsWith("localhost") ? "http" : "https";
   const tierKey = pkg.key;
-  const signUrl = `${proto}://${host}/sign?ref=${refNo}&t=${tierKey}&c=${currency}${mondayItemId ? `&item=${mondayItemId}` : ""}${b.email ? `&e=${encodeURIComponent(b.email)}` : ""}`;
+  const signUrl = `${proto}://${host}/sign?ref=${refNo}&t=${tierKey}&c=${currency}${mondayItemId ? `&item=${mondayItemId}` : ""}${b.email ? `&e=${encodeURIComponent(b.email)}` : ""}${plan ? `&p=${b.plan}` : ""}`;
 
   // ── Create PDF document ────────────────────────────────────────────────────
   // pdf-lib embedStandardFont uses WinAnsi name references — no file I/O.
@@ -327,6 +335,11 @@ export async function POST(req: NextRequest) {
   type IRow = [string, string, string];
   const invRows: IRow[] = money.schedule.map(m => [m.label, usd(m.amount), m.note] as IRow);
   invRows.push(["Total Investment", price, "Fixed price - no overruns, payment plan included"]);
+  invRows.push([
+    plan ? `Monthly plan: ${plan.name}` : "Monthly plan",
+    plan ? `${usd(plan.monthlyUsd)}/month` : "Chosen on signing",
+    `Starts at delivery. ${PLAN_MIN_MONTHS}-month minimum, then month to month. You confirm your plan when you sign.`,
+  ]);
   const i1W = CW * 0.44;
   const i2W = CW * 0.22;
   const i3X = ML + i1W + i2W + 6;
@@ -345,15 +358,15 @@ export async function POST(req: NextRequest) {
   sectionTitle("Terms & Conditions");
   const tcs: [string, string][] = [
     ["1. Scope & Agreement", `This document constitutes a binding service proposal between ${COMPANY.brand}, ${DIVISION_OF}${providerAddress} (service provider), and the client named herein. Scope is limited to what is described; changes require written amendment and may affect timeline and price.`],
-    ["2. 30-Day Build Guarantee", "We commit to delivering a working system within 30 calendar days of the confirmed build start. If we miss this for reasons attributable solely to us, the client receives an additional 30 days of support at no cost."],
+    ["2. 30-Day Build Guarantee", "We commit to delivering a working system within 30 calendar days of the confirmed build start. If we miss this for reasons attributable solely to us, the first month of the client's monthly plan is free: it is either not charged or refunded."],
     // Must match money.schedule: this used to promise 10/80/10 on Advanced
     // deals whose own Investment Summary, a page earlier, said 50/50.
     ["3. Payment Terms", (pkg.key === "advanced"
       ? "A payment plan is included at no extra cost, in two stages: 50% deposit on signature (books the scoping call and the work); 50% final balance on handover."
-      : "A payment plan is included at no extra cost, in three stages: 10% deposit on signature (secures your start date); 80% on MVP plan approval (client must review and approve before build continues); 10% final balance on delivery at end of the 30-day build.") + " Invoices are due within 5 business days. Overdue payments may pause the build."],
+      : "A payment plan is included at no extra cost, in three stages: 10% deposit on signature (secures your start date); 80% on MVP plan approval (client must review and approve before build continues); 10% final balance on delivery at end of the 30-day build.") + " If paid by card, the final balance is charged together with the first month of the monthly plan. Invoices are due within 5 business days. Overdue payments may pause the build."],
     ["4. Ownership of Deliverables", "All custom configurations, automations, dashboards, and documentation become the client's property upon final payment. The Startup retains rights to its reusable internal frameworks and methodologies."],
-    ["5. Third-Party Subscriptions & Tools", "The client is solely responsible for the cost of all third-party tools, platforms, APIs, and software subscriptions required to operate and maintain the delivered system. This includes — but is not limited to — CRM/workspace subscriptions, cloud hosting fees, domain registration, payment processing fees, API usage costs, and any SaaS tools integrated during the build. A Budget & Subscriptions breakdown is provided with the project outlining estimated monthly and annual costs. These ongoing costs are entirely separate from The Startup's service fee and are not included in the project price."],
-    ["6. Support Period", "The support period covers active system support, bug fixes, optimisation, and training. It begins on handover and does not include new feature development."],
+    ["5. Third-Party Subscriptions & Tools", "The client is solely responsible for the cost of all third-party tools, platforms, APIs, and software subscriptions required to operate and maintain the delivered system. This includes — but is not limited to — CRM/workspace subscriptions, domain registration, payment processing fees, API usage costs, and any SaaS tools integrated during the build. A Budget & Subscriptions breakdown is provided with the project outlining estimated monthly and annual costs. These ongoing costs are paid at cost, and are not included in the project price or the monthly plan. Hosting on our standard setup is included while the client is on a monthly plan."],
+    ["6. Warranty and Monthly Plan", `Warranty: for ${WARRANTY_DAYS} days from delivery we fix, at no cost, anything we delivered that does not work as described in this agreement. It does not cover new features, changes, or problems caused by changes we did not make or by other companies' services. Monthly plan: this build includes a Managed Systems plan, starting at delivery (${planText}). The client confirms the plan on signing, and the signature certificate records it. Nothing recurring is charged before delivery. The plan has a ${PLAN_MIN_MONTHS}-month minimum, then continues month to month until cancelled. Reply times are for a first reply, not a fix, and count business hours only (${BUSINESS_HOURS.label}). The Managed Systems plans section of our Terms of Service, as published when the client signs, is part of this agreement.`],
     ["7. Confidentiality", "Both parties agree to keep all project details, business information, and proprietary data confidential and will not disclose to third parties without prior written consent."],
     ["8. Cancellation Policy", "Before build start: full refund minus 10% scoping and admin fee. After build start: deposit is non-refundable; remaining work invoiced at a pro-rata day rate."],
     ["9. Limitation of Liability", "The Startup's total liability is limited to the fees paid under this agreement. We are not liable for indirect, consequential, or incidental losses."],
@@ -399,6 +412,7 @@ export async function POST(req: NextRequest) {
     "The information provided in the Scope Lock form is accurate and complete to the best of my knowledge.",
     "I have read and understood the Terms & Conditions stated in this document.",
     "I agree to the investment amount, payment schedule, and pricing as outlined in this proposal.",
+    `I understand that a monthly plan starts at delivery, renews every month until I cancel, and has a ${PLAN_MIN_MONTHS}-month minimum.`,
     "I understand this agreement becomes legally binding upon my signature and receipt of the deposit.",
   ];
   acks.forEach((ack) => {

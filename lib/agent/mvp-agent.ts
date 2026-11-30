@@ -471,18 +471,15 @@ async function executeTool(name: string, args: Record<string, string>): Promise<
     case "post_monthly_estimate": {
       // At cost. The FAQ and the offer page both say so; this used to add 20%.
       const toolsUsd    = parseInt(args.tools_monthly_usd, 10) || 0;
-      const supportUsd  = 150;
-      const totalUsd    = toolsUsd + supportUsd;
       const msg =
-        `## 📅 Monthly Recurring Plan\n\n` +
+        `## 📅 Monthly Tool Costs\n\n` +
         `| Line Item | Monthly (USD) |\n` +
         `|-----------|---------------|\n` +
         `| Tools & Subscriptions | $${toolsUsd}/mo |\n` +
-        `| Ongoing Support | $${supportUsd}/mo |\n` +
-        `| **Total** | **$${totalUsd}/mo** |\n\n` +
+        `\nPaid by the client directly, on top of their monthly plan.\n\n` +
         `### Tool Breakdown (at cost)\n${args.breakdown}`;
       await postUpdate(args.scope_lock_item_id, msg);
-      return { tools_monthly_usd: toolsUsd, support_monthly_usd: supportUsd, total_monthly_usd: totalUsd };
+      return { tools_monthly_usd: toolsUsd };
     }
 
     case "setup_board_automations": {

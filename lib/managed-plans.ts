@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import type { AgreedTerms } from "./billing";
 import { COMPANY, LEGAL_UPDATED } from "./company";
 import { supabase } from "./db";
 import { dealKind } from "./links";
@@ -20,6 +21,9 @@ import { isDelivered } from "./status";
 /** Set on everything we create, so other subscriptions on the account are left alone. */
 export const PLAN_PURPOSE = "managed_plan";
 
+/** The checkout that takes a build's final balance and starts its plan. */
+export const HANDOVER_PURPOSE = "handover";
+
 /** Stripe statuses where the subscription still exists and can still charge. */
 const LIVE = new Set(["active", "trialing", "past_due", "unpaid", "paused"]);
 
@@ -34,6 +38,13 @@ export const isPlanKey = (v: unknown): v is PlanKey => typeof v === "string" && 
 
 /** The plan's current name, or the stored key if we no longer sell it. */
 export const planName = (tier: string): string => (isPlanKey(tier) ? PLANS[tier].name : tier);
+
+/** What this client pays for a plan: the price they signed for if it is the plan
+ *  in their agreement, otherwise today's. */
+export const planPriceFor = (
+  tier: PlanKey,
+  agreed?: { planTier: string | null; planPriceUsd: number | null } | null,
+): number => (agreed?.planTier === tier && agreed.planPriceUsd ? agreed.planPriceUsd : PLANS[tier].monthlyUsd);
 
 export type PlanRow = {
   id: string;
@@ -148,7 +159,7 @@ export async function createPlanCheckout(
   // row, and a subscription with no row to attach to would charge unseen.
   const { data: row, error } = await db()
     .from("scope_locks")
-    .select("id, ref_no, tier")
+    .select("id, ref_no, tier, plan_tier, plan_price_usd")
     .eq("monday_item_id", deal.mondayItemId)
     .limit(1)
     .maybeSingle();
@@ -159,13 +170,18 @@ export async function createPlanCheckout(
   if (plans.some(isLive)) return { reason: "has_plan" };
 
   const stripe = stripeClient();
-  const plan = PLANS[tier];
+  const monthlyUsd = planPriceFor(tier, {
+    planTier: row.plan_tier,
+    planPriceUsd: row.plan_price_usd ? Number(row.plan_price_usd) : null,
+  });
   const metadata = {
     purpose: PLAN_PURPOSE,
     plan_tier: tier,
     scope_lock_id: row.id,
     ref: row.ref_no,
-    source: dealKind(row.tier) === "review" ? "review" : "existing",
+    // A build paid for by wire never reaches the handover checkout, so its
+    // plan starts here instead.
+    source: dealKind(row.tier) === "review" ? "review" : row.plan_tier ? "build" : "existing",
     min_months: String(PLAN_MIN_MONTHS),
     terms_version: LEGAL_UPDATED,
     terms_accepted_at: new Date().toISOString(),
@@ -184,7 +200,7 @@ export async function createPlanCheckout(
         price_data: {
           currency: "usd",
           product: await planProduct(stripe, tier),
-          unit_amount: plan.monthlyUsd * 100,
+          unit_amount: Math.round(monthlyUsd * 100),
           recurring: { interval: "month" },
         },
         quantity: 1,
@@ -193,7 +209,7 @@ export async function createPlanCheckout(
     custom_text: {
       submit: {
         message:
-          `${usd(plan.monthlyUsd)} is charged today and every month until you cancel. ` +
+          `${usd(monthlyUsd)} is charged today and every month until you cancel. ` +
           `${PLAN_MIN_MONTHS}-month minimum, then month to month. Cancel from your portal, or email ${COMPANY.supportEmail}.`,
       },
     },
@@ -202,6 +218,84 @@ export async function createPlanCheckout(
   });
 
   return { url: session.url || undefined };
+}
+
+/**
+ * One checkout that takes a build's final balance and starts the plan signed
+ * for with it. Nothing recurring exists in Stripe before this, so nothing
+ * recurring can be charged before delivery, however late a build runs.
+ *
+ * Null when the deal already has a live plan, so only the balance is owed.
+ * Throws when anything cannot be read.
+ */
+export async function createHandoverCheckout(o: {
+  deal: AgreedTerms;
+  mondayItemId: string;
+  email: string;
+  buildName: string;
+  balanceUsd: number;
+}): Promise<string | null> {
+  const { deal } = o;
+  if (!isPlanKey(deal.planTier) || !deal.planPriceUsd) throw new Error(`deal ${deal.refNo} has no complete plan terms`);
+
+  const plans = await plansForDeal(deal.id);
+  if (plans.some(isLive)) return null;
+
+  const stripe = stripeClient();
+  const balanceCents = Math.round(o.balanceUsd * 100);
+  const shared = {
+    plan_tier: deal.planTier,
+    scope_lock_id: deal.id,
+    ref: deal.refNo,
+    balance_cents: String(balanceCents),
+  };
+
+  const session = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    payment_method_types: ["card"],
+    ...(plans[0] ? { customer: plans[0].stripe_customer_id } : { customer_email: o.email }),
+    client_reference_id: o.mondayItemId,
+    metadata: { ...shared, purpose: HANDOVER_PURPOSE, payment_type: "balance" },
+    subscription_data: {
+      metadata: {
+        ...shared,
+        purpose: PLAN_PURPOSE,
+        source: "build",
+        min_months: String(PLAN_MIN_MONTHS),
+        terms_version: deal.termsVersion || "",
+      },
+    },
+    line_items: [
+      {
+        // No interval, so this is charged once, on the first invoice.
+        price_data: {
+          currency: "usd",
+          product_data: { name: `Final balance: ${o.buildName}` },
+          unit_amount: balanceCents,
+        },
+        quantity: 1,
+      },
+      {
+        price_data: {
+          currency: "usd",
+          product: await planProduct(stripe, deal.planTier),
+          unit_amount: Math.round(deal.planPriceUsd * 100),
+          recurring: { interval: "month" },
+        },
+        quantity: 1,
+      },
+    ],
+    custom_text: {
+      submit: {
+        message:
+          `Today: ${usd(o.balanceUsd)} final balance and ${usd(deal.planPriceUsd)} for the first month of your plan. ` +
+          `Then ${usd(deal.planPriceUsd)} every month until you cancel, with a ${PLAN_MIN_MONTHS}-month minimum, as in your agreement.`,
+      },
+    },
+    success_url: `${SITE_URL}/sign/paid?type=handover&ref=${encodeURIComponent(deal.refNo)}`,
+    cancel_url: `${SITE_URL}/status?ref=${encodeURIComponent(deal.refNo)}`,
+  });
+  return session.url;
 }
 
 /** A Stripe page that does one thing: change the card, or cancel. */

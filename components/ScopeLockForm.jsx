@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, Check, Download, FileText, Globe, Loader2, PenLine, ShieldCheck, Sparkles, X } from "lucide-react";
 import WordMark from "./WordMark";
 import GoalPicker, { OTHER_LABEL } from "./GoalPicker";
-import { ADVANCED, TIER_CONFIG, priceFor, usd } from "@/lib/pricing";
+import { ADVANCED, BUSINESS_HOURS, PLANS, PLAN_MIN_MONTHS, TIER_CONFIG, WARRANTY_DAYS, priceFor, usd } from "@/lib/pricing";
 
 // Price comes from lib/pricing so the form, the proposal and Stripe agree.
 const PROMO = priceFor("promo");
@@ -18,7 +18,7 @@ const TIERS = [
     label: PROMO.name,
     sublabel: "One core workflow, end to end",
     price: `${usd(PROMO.total)} flat`,
-    note: "30-day build · 60 days support FREE · payment plan included · then optional $150/mo retainer",
+    note: `30-day build · ${WARRANTY_DAYS}-day warranty · paid in three stages`,
     promo: true,
   },
   {
@@ -56,7 +56,7 @@ export default function ScopeLockForm({ embedded = false, initialValues = {}, pr
   const [f, setF] = useState({
     company: "", contact: "", email: "", tier: TIER_CONFIG.promo.value,
     goal: "", bottleneck: "", workflow: "", musthaves: "",
-    integrations: "", startDate: "",
+    integrations: "", startDate: "", plan: "",
     goals: [], goalOther: "",
     ...initialValues,
   });
@@ -164,7 +164,7 @@ export default function ScopeLockForm({ embedded = false, initialValues = {}, pr
   }
 
   const hasGoal = !!(f.goal.trim() || (f.goals && f.goals.length));
-  const valid = f.company && /.+@.+\..+/.test(f.email) && hasGoal && f.bottleneck;
+  const valid = f.company && /.+@.+\..+/.test(f.email) && hasGoal && f.bottleneck && f.plan;
 
   async function submit() {
     if (!valid) return;
@@ -230,7 +230,7 @@ export default function ScopeLockForm({ embedded = false, initialValues = {}, pr
     const s = lastSubmission.current || {};
     const selectedTier = TIERS.find((t) => t.value === s.tier) || TIERS[0];
     const cur = s.currency || "USD";
-    const signHref = `/sign?ref=${encodeURIComponent(s.refNo || "")}&item=${encodeURIComponent(s.mondayItemId || "")}&t=${selectedTier.key}&c=${cur}&e=${encodeURIComponent(s.email || "")}`;
+    const signHref = `/sign?ref=${encodeURIComponent(s.refNo || "")}&item=${encodeURIComponent(s.mondayItemId || "")}&t=${selectedTier.key}&c=${cur}&e=${encodeURIComponent(s.email || "")}&p=${encodeURIComponent(s.plan || "")}`;
 
     const Row = ({ label: l, value: v }) =>
       v ? (
@@ -291,6 +291,9 @@ export default function ScopeLockForm({ embedded = false, initialValues = {}, pr
                 <Row label="Contact" value={s.contact} />
               </div>
               <Row label="Email" value={s.email} />
+              {PLANS[s.plan] && (
+                <Row label="Monthly plan, from delivery" value={`${PLANS[s.plan].name}, ${usd(PLANS[s.plan].monthlyUsd)} a month`} />
+              )}
               {(s.goal || (s.goals && s.goals.length) || s.bottleneck || s.workflow || s.musthaves || s.integrations || s.startDate) && (
                 <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-4">
                   <Row label="Goals chosen" value={(s.goals || []).join(", ")} />
@@ -557,7 +560,7 @@ export default function ScopeLockForm({ embedded = false, initialValues = {}, pr
                         </div>
                       </div>
                       <span className="flex items-baseline gap-1.5 flex-none">
-                        <span className={`font-mono text-sm font-semibold ${t.promo ? "text-teal-600" : "text-slate-900"}`}>
+                        <span className={`font-mono text-sm font-semibold ${t.promo ? "text-teal-600 dark:text-teal-400" : "text-slate-900 dark:text-white"}`}>
                           {t.price}
                         </span>
                       </span>
@@ -578,6 +581,44 @@ export default function ScopeLockForm({ embedded = false, initialValues = {}, pr
               </div>
             )}
           </div>
+
+          {/* Every build comes with a plan. It starts at delivery. */}
+          <fieldset>
+            <legend className={label}>Your monthly plan, from delivery *</legend>
+            <p className="mb-2.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Every build comes with a plan. It covers hosting, security updates, backups and improvements. Nothing
+              monthly is charged until we deliver. Then there&apos;s a {PLAN_MIN_MONTHS}-month minimum, and after that
+              it continues month to month until you cancel.
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {Object.entries(PLANS).map(([key, p]) => {
+                const selected = f.plan === key;
+                return (
+                  <button
+                    type="button"
+                    key={key}
+                    aria-pressed={selected}
+                    onClick={() => setF({ ...f, plan: key })}
+                    className={`rounded-xl border-2 px-4 py-3.5 text-left transition-all ${
+                      selected
+                        ? "border-teal-500 bg-teal-50 dark:bg-teal-900/20"
+                        : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-slate-500"
+                    }`}
+                  >
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white">{p.name}</span>
+                      <span className="font-mono text-sm font-semibold text-slate-900 dark:text-white">{usd(p.monthlyUsd)}/mo</span>
+                    </span>
+                    <span className="mt-1 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      {p.improvementsPerMonth} improvements a month. {p.responseLabel}.
+                      {p.quarterlyRoadmap ? " A roadmap every quarter." : ""}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Business hours: {BUSINESS_HOURS.label}.</p>
+          </fieldset>
 
           <div>
             <label className={label}>What outcome are you buying? *</label>

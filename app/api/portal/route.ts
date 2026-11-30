@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getScopeStatus } from "@/lib/monday";
 import { getCustomerBundle, listDealsForEmail } from "@/lib/db";
 import { REVIEW_STAGES, STAGE_ORDER, isDelivered, isDepositPaid, isSignable, paymentDue, stageMeta } from "@/lib/status";
-import { dealKind, payUrl, signUrl, tierName } from "@/lib/links";
-import { canCancel, hasPaymentProblem, isLive, isPlanKey, planName, plansForDeal, type PlanRow } from "@/lib/managed-plans";
-import { BUSINESS_HOURS, PLANS, PLANS_ON_SALE, PLAN_MIN_MONTHS } from "@/lib/pricing";
+import { dealKind, payUrl, signUrl, tierKey, tierName } from "@/lib/links";
+import { canCancel, hasPaymentProblem, isLive, isPlanKey, planName, planPriceFor, plansForDeal, type PlanRow } from "@/lib/managed-plans";
+import { BUSINESS_HOURS, PLANS, PLANS_ON_SALE, PLAN_MIN_MONTHS, priceFor, usd, type PlanKey } from "@/lib/pricing";
 import {
   PLAN_REQUEST_TYPES, REQUEST_STATUSES, REQUEST_TYPES, checksForPlan, dueLabel, improvementsIncluded,
   improvementsUsed, requestRef, requestsForDeal,
@@ -73,28 +73,15 @@ export async function POST(req: NextRequest) {
   const due = paymentDue(stage);
 
   // The one thing they can act on right now, if anything.
-  let action: { kind: "sign" | "pay"; label: string; url: string } | null = null;
-  if (kind === "build" && isSignable(stage)) {
-    action = {
-      kind: "sign",
-      label: "Review and sign your agreement",
-      url: signUrl({
-        ref: refNo,
-        itemId: record?.itemId || deal?.monday_item_id || "",
-        email: record?.email || deal?.email || email,
-        tierLabel,
-      }),
-    };
-  } else if (due) {
-    action = {
-      kind: "pay",
-      label: due === "full" ? "Pay for your review" : "Pay your deposit",
-      url: payUrl({ itemId: record?.itemId || deal?.monday_item_id || "", email: record?.email || deal?.email || email }),
-    };
-  }
+  const agreed = {
+    planTier: deal?.plan_tier || null,
+    planPriceUsd: deal?.plan_price_usd ? Number(deal.plan_price_usd) : null,
+  };
+  const key = tierKey(tierLabel);
+  const price = key ? priceFor(key, deal?.amount_usd ? Number(deal.amount_usd) : null) : null;
+  const milestone = price?.schedule.find(m => m.key === due);
 
-  // Their plan, or the plans they can choose from. If plans can't be read we
-  // show neither: offering one to somebody who already pays for one is worse.
+  // Their plan. Read here because it changes what the last payment includes.
   let plan: PlanRow | null = null;
   let plansRead = false;
   if (deal) {
@@ -105,6 +92,39 @@ export async function POST(req: NextRequest) {
       console.error("[portal] could not read plans:", e);
     }
   }
+
+  let action: { kind: "sign" | "pay"; label: string; url: string; note?: string } | null = null;
+  if (kind === "build" && isSignable(stage)) {
+    action = {
+      kind: "sign",
+      label: "Review and sign your agreement",
+      url: signUrl({
+        ref: refNo,
+        itemId: record?.itemId || deal?.monday_item_id || "",
+        email: record?.email || deal?.email || email,
+        tierLabel,
+        plan: agreed.planTier,
+      }),
+    };
+  } else if (due && milestone) {
+    // Paying the balance starts the plan, unless it is already running.
+    const startsPlan = due === "balance" && isPlanKey(agreed.planTier) && !!agreed.planPriceUsd && !plan;
+    action = {
+      kind: "pay",
+      label:
+        due === "full" ? "Pay for your review"
+        : due === "mvp" ? "Approve the plan and pay"
+        : due === "balance" ? (startsPlan ? "Pay the balance and start your plan" : "Pay the final balance")
+        : "Pay your deposit",
+      note: startsPlan
+        ? `${usd(milestone.amount)} final balance, plus ${usd(agreed.planPriceUsd!)} for the first month of ${planName(agreed.planTier!)}. Then ${usd(agreed.planPriceUsd!)} a month until you cancel, with a ${PLAN_MIN_MONTHS}-month minimum.`
+        : `${usd(milestone.amount)}`,
+      url: payUrl({ itemId: record?.itemId || deal?.monday_item_id || "", email: record?.email || deal?.email || email }),
+    };
+  }
+
+  // The plans they can choose from. If their own plans couldn't be read we offer
+  // none: offering one to somebody who already pays for one is worse.
   // Only with a live stage from Monday, which is what checkout will check.
   const offerPlans = PLANS_ON_SALE && plansRead && !plan && !!record && isDelivered(stage);
 
@@ -168,7 +188,7 @@ export async function POST(req: NextRequest) {
           plans: Object.entries(PLANS).map(([key, p]) => ({
             key,
             name: p.name,
-            monthlyUsd: p.monthlyUsd,
+            monthlyUsd: planPriceFor(key as PlanKey, agreed),
             points: [
               "Hosting, security updates and backups",
               `${p.improvementsPerMonth} improvements a month`,

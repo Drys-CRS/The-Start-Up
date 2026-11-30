@@ -1,5 +1,5 @@
 import { auditStripe, WEBHOOK_PATH } from "@/lib/stripe-admin";
-import { PLANS, PLANS_ON_SALE, priceFor, usd, type TierKey } from "@/lib/pricing";
+import { PLANS, PLANS_ON_SALE, WARRANTY_DAYS, priceFor, usd, type TierKey } from "@/lib/pricing";
 import { Empty, NotConfigured, Pill, Table, Td } from "../ui";
 import StripeActions from "./StripeActions";
 import DescriptionFixer from "./DescriptionFixer";
@@ -162,7 +162,7 @@ export default async function AdminStripe() {
             ...p,
             suggestion: `${priceFor("promo").name}. ${usd(priceFor("promo").total)} all in, paid ${priceFor("promo")
               .schedule.map(m => usd(m.amount))
-              .join(" then ")}. 60 days of support included.`,
+              .join(" then ")}. ${WARRANTY_DAYS}-day warranty. Monthly plan from delivery.`,
           }))}
         />
       </Section>

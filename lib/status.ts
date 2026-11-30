@@ -9,7 +9,7 @@
 // had no "Build Active", which is the stage the second payment sets. No server
 // imports here, because the admin stage picker runs in the browser.
 
-import type { DealKind, MilestoneKey } from "./pricing";
+import { WARRANTY_DAYS, type DealKind, type MilestoneKey } from "./pricing";
 
 const clean = (label: string | null | undefined) => (label || "").trim();
 
@@ -22,8 +22,10 @@ export const BUILD_STAGES = [
   "Signed",
   "Deposit Paid",
   "Planning",
+  "Awaiting MVP Approval",
   "Build Active",
   "In Build",
+  "Ready for Handover",
   "Delivered",
 ] as const;
 
@@ -55,12 +57,16 @@ export const isDelivered = (label: string | null | undefined) =>
 /** The payment a deal is waiting for at this stage, if any. */
 export function paymentDue(label: string | null | undefined): MilestoneKey | null {
   if (clean(label) === "Signed") return "deposit";
+  if (clean(label) === "Awaiting MVP Approval") return "mvp";
+  if (clean(label) === "Ready for Handover") return "balance";
   if (clean(label) === "Review Requested") return "full";
   return null;
 }
 
 const SIGNABLE = new Set(["New", "Reviewing", "Scoped & Sent", "Approved"]);
-const DEPOSIT_PAID = new Set(["Deposit Paid", "Planning", "Build Active", "In Build", "Delivered"]);
+const DEPOSIT_PAID = new Set([
+  "Deposit Paid", "Planning", "Awaiting MVP Approval", "Build Active", "In Build", "Ready for Handover", "Delivered",
+]);
 
 /** The customer still has an agreement to sign. */
 export const isSignable = (label: string | null | undefined) => SIGNABLE.has(clean(label));
@@ -128,12 +134,24 @@ export const STAGE_META: Record<string, StageMeta> = {
     title: "Delivered",
     description:
       "Your build is complete and delivered. Thank you for building with The Startup.",
-    next: "If you opted into ongoing support, your monthly plan keeps everything maintained and running.",
+    next: `Faults in what we delivered are fixed free for ${WARRANTY_DAYS} days. Use your portal to see your plan and ask for support.`,
     step: 5,
   },
 };
 
 Object.assign(STAGE_META, {
+  "Awaiting MVP Approval": {
+    title: "Your MVP plan is ready",
+    description: "We have sent you the plan for your build. We continue once you approve it.",
+    next: "Read the plan. If you're happy with it, approve it by making the next payment in your portal. If not, reply and tell us what to change.",
+    step: 3,
+  },
+  "Ready for Handover": {
+    title: "Ready for handover",
+    description: "Your build is finished and ready to hand over.",
+    next: "Pay the final balance in your portal. If your agreement includes a monthly plan, it starts at the same time, and its first month is charged with the balance.",
+    step: 4,
+  },
   "Review Requested": {
     title: "Review requested",
     description: "We have your request. Your review is booked once payment goes through.",

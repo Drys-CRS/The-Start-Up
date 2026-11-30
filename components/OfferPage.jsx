@@ -9,7 +9,7 @@ import {
 import WordMark from "./WordMark";
 import PipelinePreview from "./PipelinePreview";
 import { getFaqs } from "@/lib/faqs";
-import { ADVANCED, priceFor, usd } from "@/lib/pricing";
+import { ADVANCED, PLANS, PLAN_MIN_MONTHS, WARRANTY_DAYS, priceFor, usd } from "@/lib/pricing";
 
 // Fade-and-rise as each section scrolls into view — plays once, doesn't re-trigger on scroll-back.
 // Intentionally inert. Fading every section in on scroll is one of the clearest
@@ -36,9 +36,7 @@ const TIERS = {
   sym: "$",
   offer: {
     total: PROMO.total.toLocaleString("en-US"),
-    tag: "30-day build · 60 days support FREE",
   },
-  retainer: "150", // optional monthly retainer, starts only after the free support period ends
 };
 
 const TRUST_POINTS = [
@@ -53,7 +51,7 @@ const STEPS = [
   { n: "02", icon: TrendingDown, label: "Bottleneck Report", sub: "AI pinpoints where revenue leaks and what fixes it, no call needed" },
   { n: "03", icon: ClipboardCheck, label: "Your Build Plan", sub: "Same page, a few more questions that fix scope, price, and ship date" },
   { n: "04", icon: Hammer, label: "30-Day Build", sub: "Your sales cycle rebuilt and live in your CRM on a fixed date, no delays" },
-  { n: "05", icon: LifeBuoy, label: "Support Period", sub: "60 days free: training, optimisation, documentation. Keep it running after with an optional monthly retainer." },
+  { n: "05", icon: LifeBuoy, label: "Secure and Run", sub: "From delivery, your monthly plan covers hosting, security updates, backups and improvements" },
 ];
 
 const INCLUDED = [
@@ -63,7 +61,7 @@ const INCLUDED = [
   { icon: TrendingDown, title: "One reporting dashboard", body: "The metrics leadership actually watches, nothing else." },
   { icon: Check, title: "Integrations in scope", body: "Your CRM, enrichment tools, calendars, connected." },
   { icon: FileText, title: "Recorded team training", body: "Yours to keep and reuse as your team grows." },
-  { icon: ShieldCheck, title: "Full handover documentation", body: "You fully own it, with no dependency on us to run it." },
+  { icon: ShieldCheck, title: "Full handover documentation", body: "Everything a developer needs to take over, if you ever want to run it without us." },
 ];
 
 const DEFERRED = [
@@ -88,7 +86,7 @@ const AI_CAPABILITIES = [
 ];
 
 const GUARANTEES = [
-  { icon: ShieldCheck, title: "30 days or we keep working", body: "If we miss the date and it's on us, you get another 30 days of support at no charge." },
+  { icon: ShieldCheck, title: "30 days or we keep working", body: "If we miss the date and it's on us, the first month of your plan is free." },
   { icon: Tag, title: "Fixed price", body: "You pay what you signed. No bigger invoice at the end." },
   { icon: Unlock, title: "You own it", body: "The system, the data and the documentation are yours once the final payment clears." },
   { icon: Zap, title: "No call needed", body: "The audit, the scope and the price all happen on this page, in your own time." },
@@ -135,7 +133,7 @@ export default function OfferPage() {
               A lead comes in Thursday. Someone means to call it Friday. By Monday it's three screens down and
               nobody's sure whose it was. We rebuild the process around your CRM so that stops: stages that mean
               something, follow-up that fires without being remembered, and a pipeline you can read without asking
-              five people. Live 30 days from the day you sign, then 60 days of support while your team settles in.
+              five people. Live in 30 days for a fixed price. From then on, a monthly plan keeps it secure and running.
             </p>
             <div className="mt-7 flex flex-col sm:flex-row gap-3">
               <motion.a whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} href="/calculator?step=buildplan" className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-teal-400">
@@ -353,7 +351,7 @@ export default function OfferPage() {
           <div className="mt-8 pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <WordMark context="dark-bg" className="opacity-50 scale-75 origin-left" />
-              <span className="text-xs text-slate-500">Shipped in 30 days · 60 days support free</span>
+              <span className="text-xs text-slate-500">Shipped in 30 days, then kept secure and running</span>
             </div>
             <a href="/calculator" className="inline-flex items-center gap-1.5 rounded-lg bg-teal-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-teal-400">
               Start with the free audit <ArrowRight className="h-3.5 w-3.5" />
@@ -366,7 +364,10 @@ export default function OfferPage() {
           <div className="mb-7">
             <div className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Pricing</div>
             <h2 className="text-2xl font-semibold tracking-tight">Three ways in. Fixed price on all of them.</h2>
-            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">The build is one flat fee: 30-day build plus 60 days FREE support. Keep it running after with an optional {tiers.sym}{tiers.retainer}/mo retainer, plus third-party tools &amp; subscriptions billed at cost. Both are opt-in at signing. Nothing recurring during your build.</p>
+            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+              Every build and Advanced project comes with a monthly plan that starts at delivery. Nothing monthly is
+              charged before then.
+            </p>
           </div>
 
           {/* The standard build: full-width feature block */}
@@ -382,7 +383,7 @@ export default function OfferPage() {
                   <span className="font-mono text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums text-white">
                     {tiers.sym}{tiers.offer.total}
                   </span>
-                  <span className="text-slate-400 text-sm">flat · all-in</span>
+                 <span className="text-slate-400 text-sm">one-off, plus your plan from delivery</span>
                 </div>
                 <p className="mt-2 text-sm text-slate-400">
                   Paid in three: {usd(PROMO.deposit)} to start, {usd(PROMO.mvp)} when you approve the MVP plan,{" "}
@@ -393,7 +394,7 @@ export default function OfferPage() {
                     <Check className="h-4 w-4 text-teal-400" strokeWidth={3} /> 30-day build, fixed date
                   </span>
                   <span className="flex items-center gap-1.5 text-sm text-slate-300">
-                    <Check className="h-4 w-4 text-teal-400" strokeWidth={3} /> 60 days support: <span className="text-teal-400 font-semibold">FREE</span>
+                    <Check className="h-4 w-4 text-teal-400" strokeWidth={3} /> {WARRANTY_DAYS}-day warranty
                   </span>
                   <span className="flex items-center gap-1.5 text-sm text-slate-300">
                     <Check className="h-4 w-4 text-teal-400" strokeWidth={3} /> Full handover docs
@@ -403,23 +404,20 @@ export default function OfferPage() {
                   </span>
                 </div>
                 <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 max-w-md">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">After your free support, both opt-in</div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Your monthly plan, from delivery</div>
                   <div className="flex flex-col gap-2">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="flex items-center gap-1.5 text-sm text-slate-300">
-                        <RefreshCw className="h-3.5 w-3.5 text-teal-400" /> Monthly retainer
-                      </span>
-                      <span className="font-mono text-sm text-white whitespace-nowrap">{tiers.sym}{tiers.retainer}<span className="text-slate-500">/mo</span></span>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="flex items-center gap-1.5 text-sm text-slate-300">
-                        <Tag className="h-3.5 w-3.5 text-teal-400" /> Tools &amp; subscriptions
-                      </span>
-                      <span className="font-mono text-sm text-slate-400 whitespace-nowrap">at cost</span>
-                    </div>
+                    {Object.values(PLANS).map((p) => (
+                      <div key={p.name} className="flex items-baseline justify-between gap-3">
+                        <span className="flex items-center gap-1.5 text-sm text-slate-300">
+                          <RefreshCw className="h-3.5 w-3.5 flex-none text-teal-400" /> {p.name}: {p.improvementsPerMonth} improvements a month
+                        </span>
+                        <span className="font-mono text-sm text-white whitespace-nowrap">{usd(p.monthlyUsd)}<span className="text-slate-500">/mo</span></span>
+                      </div>
+                    ))}
                   </div>
-                  <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-                    Support, maintenance, and hosting/APIs to keep your system running. Nothing recurring is charged during your build. You opt in when you sign.
+                  <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+                    You pick one when you sign. Both include hosting, security updates and backups. {PLAN_MIN_MONTHS}-month
+                    minimum, then month to month. Other companies&apos; tools are paid for at cost.
                   </p>
                 </div>
               </div>

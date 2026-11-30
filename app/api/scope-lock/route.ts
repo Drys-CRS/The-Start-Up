@@ -3,7 +3,9 @@ import { rateLimit } from "@/lib/rate-limit";
 import { waitUntil } from "@vercel/functions";
 import { sendBuildPlanConfirmation, sendTeamAlert } from "@/lib/email";
 import { mondayBoardUrl, signUrl } from "@/lib/links";
-import { createItem, SCOPE, SCOPE_BOARD_ID, today } from "@/lib/monday";
+import { addUpdateToItem, createItem, SCOPE, SCOPE_BOARD_ID, today } from "@/lib/monday";
+import { isPlanKey } from "@/lib/managed-plans";
+import { PLANS, TIER_CONFIG, usd } from "@/lib/pricing";
 import { logActivity, recordScopeLock } from "@/lib/db";
 
 export async function POST(req: NextRequest) {
@@ -14,11 +16,20 @@ export async function POST(req: NextRequest) {
   if (!b || !/.+@.+\..+/.test(b.email || "")) {
     return NextResponse.json({ error: "A valid email is required" }, { status: 400 });
   }
+  // Only what is on sale. An unknown tier used to become Premium, which is not.
+  if (b.tier !== TIER_CONFIG.promo.value && b.tier !== TIER_CONFIG.advanced.value) {
+    return NextResponse.json({ error: "Choose a package." }, { status: 400 });
+  }
+  if (!isPlanKey(b.plan)) {
+    return NextResponse.json({ error: "Choose a monthly plan." }, { status: 400 });
+  }
+  const plan = PLANS[b.plan as keyof typeof PLANS];
+
   const refNo = `SL-${Date.now().toString().slice(-8)}`;
   const columnValues: Record<string, unknown> = {
     [SCOPE.contact]: b.contact || "",
     [SCOPE.email]: { email: b.email, text: b.email },
-    [SCOPE.tier]: { label: b.tier || "Premium" },
+    [SCOPE.tier]: { label: b.tier },
     [SCOPE.currency]: b.currency || "USD",
     [SCOPE.goal]: { text: b.goal || "" },
     [SCOPE.bottleneck]: { text: b.bottleneck || "" },
@@ -39,7 +50,8 @@ export async function POST(req: NextRequest) {
       email: b.email,
       company: b.company,
       contact: b.contact,
-      tier: b.tier || "Premium",
+      tier: b.tier,
+      planTier: b.plan,
       currency: b.currency || "USD",
       goal: b.goal,
       bottleneck: b.bottleneck,
@@ -57,11 +69,12 @@ export async function POST(req: NextRequest) {
       to: b.email,
       company: b.company || "",
       ref: refNo,
-      signUrl: signUrl({ ref: refNo, itemId: id, email: b.email, tierLabel: b.tier || "Premium" }),
-      tierLabel: b.tier || "Premium",
+      signUrl: signUrl({ ref: refNo, itemId: id, email: b.email, tierLabel: b.tier, plan: b.plan }),
+      tierLabel: b.tier,
     });
     waitUntil(
       (async () => {
+        await addUpdateToItem(id, `<strong>Plan chosen</strong><br>${plan.name}, ${usd(plan.monthlyUsd)} a month from delivery`);
         if (!dealId) return;
         await logActivity({
           kind: "submitted",
@@ -86,7 +99,8 @@ export async function POST(req: NextRequest) {
           ["Company", b.company],
           ["Contact", b.contact],
           ["Email", b.email],
-          ["Tier", b.tier],
+          ["Tier", TIER_CONFIG.advanced.value === b.tier ? TIER_CONFIG.advanced.name : TIER_CONFIG.promo.name],
+          ["Plan", `${plan.name}, ${usd(plan.monthlyUsd)} a month from delivery`],
           ["Primary goal", b.goal],
           ["Bottleneck", b.bottleneck],
           ["Target start", b.startDate],

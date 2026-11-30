@@ -35,7 +35,7 @@ type Portal = {
   milestones: Milestones;
   payments: { kind: string; amountCents: number | null; currency: string; at: string }[];
   requests: { at: string; body: string }[];
-  action: { kind: "sign" | "pay"; label: string; url: string } | null;
+  action: { kind: "sign" | "pay"; label: string; url: string; note?: string } | null;
 };
 
 const REQUEST_KINDS = [
@@ -350,6 +350,9 @@ export default function CustomerPortal() {
               {data.action.kind === "sign" ? <PenLine size={16} /> : null}
               {data.action.label}
             </a>
+          )}
+          {data.action?.note && (
+            <p style={{ fontSize: 12, lineHeight: 1.5, color: "var(--c-mid)", margin: "0.6rem 0 0" }}>{data.action.note}</p>
           )}
         </div>
 

@@ -38,8 +38,8 @@ export default function RefundPolicyPage() {
 
       <LegalSection title="If we miss the 30-day delivery date">
         <p>
-          If we miss your delivery date for reasons attributable solely to us, you receive an additional 30 days of
-          support at no cost, as set out in your agreement.
+          If we miss your delivery date for reasons attributable solely to us, the first month of your monthly plan is
+          free, as set out in your agreement. If it has already been charged, we refund it.
         </p>
       </LegalSection>
 
@@ -55,13 +55,6 @@ export default function RefundPolicyPage() {
           Plans have a {PLAN_MIN_MONTHS}-month minimum. After that you can cancel anytime in your portal, or by emailing{" "}
           {email}, and the plan ends at the end of the month you’ve paid for. Monthly charges already billed aren’t
           refunded.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="Support add-on">
-        <p>
-          You can cancel the optional support add-on at any time by emailing {email}. Cancellation stops charges from
-          your next billing date; monthly charges already billed aren’t refunded.
         </p>
       </LegalSection>
 

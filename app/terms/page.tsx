@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactDetails, LegalPage, LegalSection } from "@/components/LegalPage";
 import { COMPANY, DIVISION_OF, LEGAL_UPDATED } from "@/lib/company";
-import { BUSINESS_HOURS, PLANS, PLAN_MIN_MONTHS, usd } from "@/lib/pricing";
+import { BUSINESS_HOURS, PLANS, PLAN_MIN_MONTHS, WARRANTY_DAYS, usd } from "@/lib/pricing";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -58,7 +58,7 @@ export default function TermsPage() {
       <LegalSection title="5. The 30-day build guarantee">
         <p>
           We commit to delivering a working system within 30 calendar days of your confirmed build start. If we miss
-          that date for reasons attributable solely to us, you receive an additional 30 days of support at no cost.
+          that date for reasons attributable solely to us, the first month of your monthly plan is free. We either don’t charge it or refund it.
         </p>
       </LegalSection>
 
@@ -82,12 +82,12 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="7. Optional support add-on">
+      <LegalSection title="7. The plan that comes with your project">
         <p>
-          When you sign for a build you can opt in to an ongoing support plan, billed monthly through Stripe from the date shown at checkout.
-          The plan continues month to month until you cancel. To cancel, email {email}; cancellation stops charges
-          from your next billing date. Third-party tools are not part of this plan; see section 8. It is separate from the Managed Systems plans in
-          section 11.
+          Builds and Advanced projects include a Managed Systems plan (see section 11). You choose the plan when you
+          sign, and your signature certificate records the plan and its price. It starts at delivery. If you pay by
+          card, the first month is charged together with your final balance. If you pay another way, we ask you to
+          start the plan in your portal. Nothing monthly is charged before delivery.
         </p>
       </LegalSection>
 
@@ -100,10 +100,12 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="9. Support period">
+      <LegalSection title="9. Warranty">
         <p>
-          The support period covers active system support, bug fixes, optimization, and training. It begins on
-          handover and doesn’t include new feature development.
+          For {WARRANTY_DAYS} days after we deliver a build or Advanced project, we fix free of charge anything we
+          delivered that doesn’t work as your agreement describes. Report it in your portal or by email within that
+          time. The warranty doesn’t cover new features, changes, or problems caused by changes we didn’t make or
+          by other companies’ services.
         </p>
       </LegalSection>
 
@@ -143,8 +145,9 @@ export default function TermsPage() {
 
       <LegalSection title="11. Managed Systems plans">
         <p>
-          A Managed Systems plan is a monthly service for one system we’ve built or reviewed. You choose it in your
-          portal after delivery, and these Terms apply when you accept them there.
+          A Managed Systems plan is a monthly service for one system we’ve built or reviewed. Builds and Advanced
+          projects include one, which you choose when you sign. Otherwise you can choose one in your portal after
+          delivery, and these Terms apply when you accept them there.
         </p>
         <ul>
           <li>

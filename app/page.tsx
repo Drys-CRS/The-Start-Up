@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import OfferPage from "@/components/OfferPage";
 import { getFaqs } from "@/lib/faqs";
 import { COMPANY } from "@/lib/company";
-import { priceFor, usd } from "@/lib/pricing";
+import { PLANS, PLAN_MIN_MONTHS, WARRANTY_DAYS, priceFor, usd } from "@/lib/pricing";
 import { SITE_URL as siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -65,7 +65,7 @@ function buildJsonLd() {
         height: 1080,
       },
       description:
-        "We help businesses of every kind grow through custom systems, intelligent workflows, and AI — built in 30 days with a fixed price and 60–120 days of included support.",
+        "We help businesses of every kind grow through custom systems, intelligent workflows, and AI — built in 30 days for a fixed price, then kept secure and running on a monthly plan.",
       contactPoint: {
         "@type": "ContactPoint",
         contactType: "sales",
@@ -80,7 +80,7 @@ function buildJsonLd() {
       serviceType: "Custom Software Development",
       areaServed: ["ZA", "US", "GB"],
       description:
-        "A fully built CRM, custom app, or AI-backed workflow system delivered in 30 days with a fixed price and fixed scope. Includes team training, handover documentation, and 60–120 days of post-delivery support.",
+        "A fully built CRM, custom app, or AI-backed workflow system delivered in 30 days with a fixed price and fixed scope. Includes team training, handover documentation and a warranty, and comes with a monthly plan from delivery.",
       offers: [
         {
           "@type": "Offer",
@@ -88,7 +88,7 @@ function buildJsonLd() {
           price: String(build.total),
           priceCurrency: "USD",
           availability: "https://schema.org/InStock",
-          description: `One flat build fee covering a 30-day build with 60 days of free support, with a payment plan included: ${usd(build.deposit)} to start, ${usd(build.mvp)} on MVP plan approval, ${usd(build.balance)} on delivery. An optional $150/month retainer and third-party tools are billed separately.`,
+          description: `One flat fee for a 30-day build with a ${WARRANTY_DAYS}-day warranty, paid in three stages: ${usd(build.deposit)} to start, ${usd(build.mvp)} on MVP plan approval, ${usd(build.balance)} on delivery. A monthly plan is required from delivery, from ${usd(PLANS.managed.monthlyUsd)} a month with a ${PLAN_MIN_MONTHS}-month minimum. Third-party tools are paid for at cost.`,
         },
       ],
     },

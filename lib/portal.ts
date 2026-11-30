@@ -151,6 +151,9 @@ export type DealRow = {
   deposit_paid_at: string | null;
   delivered_at: string | null;
   amount_usd: number | null;
+  plan_tier: string | null;
+  plan_price_usd: number | null;
+  warranty_ends_at: string | null;
   monthly_tools_usd: number | null;
   followups: string | null;
   unsubscribed_at: string | null;
@@ -165,7 +168,7 @@ export type DealRow = {
 
 const DEAL_FIELDS =
   "id, created_at, ref_no, kind, vertical, company, contact, email, tier, stage, stage_changed_at, signed_at, signature_name, " +
-  "deposit_paid_at, delivered_at, amount_usd, monthly_tools_usd, followups, unsubscribed_at, monday_item_id, " +
+  "deposit_paid_at, delivered_at, amount_usd, plan_tier, plan_price_usd, warranty_ends_at, monthly_tools_usd, followups, unsubscribed_at, monday_item_id, " +
   "goal, bottleneck, workflow, musthaves, integrations, start_date";
 
 export async function listDeals(limit = 200): Promise<DealRow[]> {
