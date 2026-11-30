@@ -9,6 +9,7 @@ import {
   Code2, Monitor, Package, Sparkles, Bot, BrainCircuit, Workflow,
 } from "lucide-react";
 import WordMark from "./WordMark";
+import { WARRANTY_DAYS } from "@/lib/pricing";
 
 // Fade-and-rise as each section scrolls into view — plays once, doesn't re-trigger on scroll-back.
 const reveal = {
@@ -61,13 +62,13 @@ const INDUSTRIES = [
       },
     ],
     metrics: [
-      { label: "Trial-to-demo rate", value: "34%", gain: "+18 pts with auto-routing" },
-      { label: "Demo-to-close rate", value: "28%", gain: "+11 pts with follow-up seq." },
-      { label: "Days to close", value: "22 days", gain: "−9 days with automation" },
+      { label: "Trial-to-demo rate", value: "34%" },
+      { label: "Demo-to-close rate", value: "28%" },
+      { label: "Days to close", value: "22 days" },
     ],
     insights: [
-      { icon: Clock, title: "Speed-to-demo wins the deal", body: "Studies show 50% of B2B SaaS deals go to the first vendor that schedules a demo. Auto-assigning inbound trials to the nearest available rep cuts response time from hours to minutes." },
-      { icon: TrendingUp, title: "Usage signals predict closings", body: "Leads who invite teammates, configure integrations, or hit key features in the first 48 hours are 3× more likely to convert. Score them automatically and escalate to your best closer." },
+      { icon: Clock, title: "Respond while interest is fresh", body: "Assign each new trial to an available rep automatically, instead of leaving it in a shared inbox." },
+      { icon: TrendingUp, title: "Usage can show interest", body: "Inviting teammates, connecting integrations and using key features early can all be signs of interest. Score them automatically and alert a rep." },
       { icon: Bell, title: "Drip at the right moment, not on a schedule", body: "Trigger follow-up based on activity. A rep gets notified the moment a trial user returns after 5 days of silence, not because a calendar reminder fired." },
     ],
     automations: [
@@ -120,14 +121,14 @@ const INDUSTRIES = [
       },
     ],
     metrics: [
-      { label: "Proposal win rate", value: "41%", gain: "+16 pts tracking referral sources" },
-      { label: "Avg. time to proposal", value: "4.2 days", gain: "−2.1 days with templates" },
-      { label: "Retainer vs. project mix", value: "62% ret.", gain: "visibility drives upsell" },
+      { label: "Proposal win rate", value: "41%" },
+      { label: "Avg. time to proposal", value: "4.2 days" },
+      { label: "Retainer vs. project mix", value: "62% ret." },
     ],
     insights: [
-      { icon: Users, title: "Referrals need a pipeline too", body: "68% of agency revenue comes from referrals, but most agencies have zero visibility into where each referral came from or who to thank. Tracking source-to-revenue closes this gap." },
-      { icon: Layers, title: "Capacity determines what you can close", body: "Taking on a new retainer only makes sense if you have the hours. Linking your pipeline to your team's capacity means you never over-promise a start date you can't hit." },
-      { icon: TrendingUp, title: "Project clients are your next retainer prospects", body: "Clients who complete a successful project are 4× more likely to convert to a retainer within 90 days. Flag them automatically instead of hoping someone remembers to follow up." },
+      { icon: Users, title: "Referrals need a pipeline too", body: "Record where each referral came from, who to thank and what the work was worth." },
+      { icon: Layers, title: "Capacity determines what you can close", body: "Taking on a new retainer only makes sense if you have the hours. Link your pipeline to your team's capacity, so you can check before you promise a start date." },
+      { icon: TrendingUp, title: "Project clients could become retainer clients", body: "Flag finished projects automatically instead of hoping someone remembers to follow up." },
     ],
     automations: [
       "Inquiry received → routed by service type within 1 hour",
@@ -179,13 +180,13 @@ const INDUSTRIES = [
       },
     ],
     metrics: [
-      { label: "Enquiry-to-engagement", value: "39%", gain: "+14 pts with faster follow-up" },
-      { label: "Referral source visibility", value: "100%", gain: "vs. 0% before the system" },
-      { label: "Avg. time to proposal", value: "5.8 days", gain: "−3.2 days with templates" },
+      { label: "Enquiry-to-engagement", value: "39%" },
+      { label: "Referral source visibility", value: "100%" },
+      { label: "Avg. time to proposal", value: "5.8 days" },
     ],
     insights: [
-      { icon: ShieldCheck, title: "Conflict checks shouldn't live in spreadsheets", body: "A centralised system flags potential conflicts of interest automatically before a partner commits time to a pitch, protecting the firm and the client relationship." },
-      { icon: Users, title: "Referral relationships are your growth engine", body: "Professional services firms that track referral sources and systematically reciprocate generate 2× more introductions year-over-year than those managing it by memory." },
+      { icon: ShieldCheck, title: "Conflict checks shouldn't live in spreadsheets", body: "A central system can flag possible conflicts of interest for someone to review before a partner commits time to a pitch." },
+      { icon: Users, title: "Keep track of referral relationships", body: "Record who sent each referral and when to follow up, instead of relying on memory." },
       { icon: BarChart2, title: "Billable capacity drives pipeline decisions", body: "Linking live pipeline to team availability means partners can see, before accepting a mandate, whether the firm can deliver it in the timeframe promised." },
     ],
     automations: [
@@ -238,14 +239,14 @@ const INDUSTRIES = [
       },
     ],
     metrics: [
-      { label: "Avg. time-to-fill", value: "28 days", gain: "vs. industry avg. 42 days" },
-      { label: "Offer acceptance rate", value: "84%", gain: "+22 pts with prep sequences" },
-      { label: "Client reorder rate", value: "71%", gain: "tracked and actioned" },
+      { label: "Avg. time-to-fill", value: "28 days" },
+      { label: "Offer acceptance rate", value: "84%" },
+      { label: "Client reorder rate", value: "71%" },
     ],
     insights: [
-      { icon: Clock, title: "Time-to-fill is your core KPI", body: "Every day a role sits open costs clients roughly 1/250th of the annual salary in lost productivity. Consultants who can consistently deliver in under 30 days earn premium fees and exclusive briefs." },
-      { icon: GitMerge, title: "Candidate and client pipelines must connect", body: "The best recruiters know which warm candidates are available before a brief lands. A system that links your candidate bench to active roles means you're shortlisting on day one, not day seven." },
-      { icon: RefreshCw, title: "Placed candidates become your next clients", body: "Placements who move into leadership roles are your best source of new mandates. Automated anniversary check-ins at 6 and 12 months keep these relationships alive without manual diary management." },
+      { icon: Clock, title: "See how long each role has been open", body: "Track open roles in one place, so consultants can see which ones need attention first." },
+      { icon: GitMerge, title: "Connect candidates and roles", body: "Link available candidates to active roles, so you can start each shortlist with people you already know." },
+      { icon: RefreshCw, title: "Placed candidates could become clients", body: "Automated check-ins at 6 and 12 months help you stay in touch without managing the dates by hand." },
     ],
     automations: [
       "New brief → search criteria auto-matched against candidate database",
@@ -297,14 +298,14 @@ const INDUSTRIES = [
       },
     ],
     metrics: [
-      { label: "Trial-to-account rate", value: "68%", gain: "+29 pts with post-trial follow-up" },
-      { label: "Avg. reorder cycle", value: "21 days", gain: "flagged before it lapses" },
-      { label: "Key account retention", value: "91%", gain: "with proactive check-ins" },
+      { label: "Trial-to-account rate", value: "68%" },
+      { label: "Avg. reorder cycle", value: "21 days" },
+      { label: "Key account retention", value: "91%" },
     ],
     insights: [
-      { icon: RefreshCw, title: "Reorder tracking is your real revenue lever", body: "A wholesale business with 38 active accounts and no reorder tracking is flying blind. Flagging accounts whose reorder window has passed, before they go elsewhere, is worth more than any new prospect campaign." },
-      { icon: Users, title: "Territory management at scale", body: "As your account base grows, manually knowing which rep owns which region and account tier becomes impossible. Automated routing ensures every new inquiry lands with the right person in under an hour." },
-      { icon: TrendingUp, title: "Trial orders predict lifetime value", body: "Distributors who follow up within 48 hours of a trial order fulfillment convert to ongoing accounts at 2.4× the rate of those who wait for the client to re-initiate. Automate this touchpoint." },
+      { icon: RefreshCw, title: "Spot overdue reorders", body: "Flag accounts that have passed their usual reorder date, so a rep can get in touch." },
+      { icon: Users, title: "Territory management at scale", body: "As you add accounts, it gets harder to remember which rep covers each region and account tier. Automated routing sends each inquiry to the rep you've assigned." },
+      { icon: TrendingUp, title: "Follow up on trial orders", body: "Prompt a rep to check in after each trial order is delivered, instead of waiting for the customer to get in touch." },
     ],
     automations: [
       "Enquiry from new region → assigned to correct territory rep instantly",
@@ -320,7 +321,7 @@ const INDUSTRIES = [
     id: "financial",
     label: "Financial Services",
     icon: "📈",
-    tagline: "Onboard clients faster while keeping every step audit-ready",
+    tagline: "Onboard clients faster and keep a record of each step",
     stages: [
       {
         name: "Enquiry",
@@ -356,14 +357,14 @@ const INDUSTRIES = [
       },
     ],
     metrics: [
-      { label: "Avg. days to onboard", value: "18 days", gain: "−12 days vs. manual process" },
-      { label: "KYC document completion", value: "94%", gain: "vs. 61% with email chasing" },
-      { label: "Referral conversion rate", value: "67%", gain: "+31 pts vs. cold enquiries" },
+      { label: "Avg. days to onboard", value: "18 days" },
+      { label: "KYC document completion", value: "94%" },
+      { label: "Referral conversion rate", value: "67%" },
     ],
     insights: [
-      { icon: ShieldCheck, title: "Compliance is your competitive advantage", body: "Firms that make the compliance and onboarding process frictionless win mandates over advisers with better performance records. A client who submits documents through a clean checklist interface is already sold on your professionalism." },
-      { icon: BarChart2, title: "Every touchpoint needs an audit trail", body: "Regulators want to see when you made contact, what was discussed, and what was agreed. A system that logs every interaction automatically protects your firm and removes the burden of manual record-keeping." },
-      { icon: Users, title: "Referred clients convert at twice the rate", body: "Your existing clients are your best marketing channel. Systematically identifying clients approaching review meetings and asking for introductions at the right moment doubles referral flow without a single ad spend." },
+      { icon: ShieldCheck, title: "Make onboarding clear", body: "A simple checklist shows clients which documents you still need and lets them upload everything in one place." },
+      { icon: BarChart2, title: "Keep a record of client contact", body: "Log calls, messages and agreed actions in one place. Your compliance adviser should decide which records your firm needs to keep." },
+      { icon: Users, title: "Remember to ask for referrals", body: "Flag clients with a review meeting coming up, so advisers remember to ask for introductions." },
     ],
     automations: [
       "Enquiry → fact-find questionnaire sent within 1 hour",
@@ -411,20 +412,20 @@ const INDUSTRIES = [
         name: "Ongoing Care",
         count: 24,
         leads: [
-          { company: "Blue Shield Corp", contact: "Corporate, 12 staff", value: "$3,600 /mo", days: 0, heat: "hot", note: "Annual contract renewing next month" },
+          { company: "Example Employer", contact: "Corporate, 12 staff", value: "$3,600 /mo", days: 0, heat: "hot", note: "Annual contract renewing next month" },
           { company: "Long-term patient", contact: "Helen Brant", value: "$195 /session", days: 21, heat: "cold", note: "Missed last 2 appointments: re-engage" },
         ],
       },
     ],
     metrics: [
-      { label: "Appointment fill rate", value: "91%", gain: "+23 pts with automated rebooking" },
-      { label: "Referral response time", value: "4 hrs", gain: "vs. 2.1 days manually" },
-      { label: "Patient retention (12mo)", value: "78%", gain: "+19 pts with check-in sequences" },
+      { label: "Appointment fill rate", value: "91%" },
+      { label: "Referral response time", value: "4 hrs" },
+      { label: "Patient retention (12mo)", value: "78%" },
     ],
     insights: [
-      { icon: Clock, title: "No-shows cost more than acquisition", body: "The average appointment no-show costs a practice $200 in lost revenue and blocked capacity. Automated SMS and email reminders 48 hours and 2 hours before reduce no-shows by up to 40%." },
-      { icon: RefreshCw, title: "Referral pipelines prevent capacity gaps", body: "A structured referral tracking system lets you see which referring GPs and specialists are sending work, follow up on open referrals, and maintain the relationships that fill your calendar predictably." },
-      { icon: ShieldCheck, title: "Compliant records protect your practice", body: "Centralised, timestamped patient interaction records protect against disputes and ensure compliance with health data regulations, without the manual filing burden." },
+      { icon: Clock, title: "Remind patients about appointments", body: "Send SMS and email reminders automatically before each appointment." },
+      { icon: RefreshCw, title: "Keep referrals moving", body: "See which GPs and specialists send you work, and follow up on referrals that are still open." },
+      { icon: ShieldCheck, title: "Keep patient contact in one place", body: "Keep timestamped notes of patient contact together. Your compliance adviser should decide which health data rules apply to you." },
     ],
     automations: [
       "Referral received → intake form sent to patient within 1 hour",
@@ -476,14 +477,14 @@ const INDUSTRIES = [
       },
     ],
     metrics: [
-      { label: "Enquiry response time", value: "9 mins", gain: "vs. 4.3 hrs industry avg." },
-      { label: "Viewing-to-offer rate", value: "44%", gain: "+17 pts with prep sequences" },
-      { label: "Avg. days to close", value: "31 days", gain: "−14 days vs. unmanaged pipeline" },
+      { label: "Enquiry response time", value: "9 mins" },
+      { label: "Viewing-to-offer rate", value: "44%" },
+      { label: "Avg. days to close", value: "31 days" },
     ],
     insights: [
-      { icon: Clock, title: "The first agent to respond usually wins the listing", body: "Research shows 78% of buyers and tenants choose the agent who responds first. Automated instant acknowledgements and immediate rep assignment mean you're always first, even outside office hours." },
+      { icon: Clock, title: "Respond to every enquiry", body: "Acknowledge each enquiry automatically and assign it to an agent, even outside office hours." },
       { icon: Users, title: "Buyer profiles save lost matches", body: "When a new property is listed, your system can automatically match it against every active buyer profile and alert the right people, before the property even hits the public portals." },
-      { icon: TrendingUp, title: "Post-sale relationships generate repeat revenue", body: "Landlords, investors, and upgrading homeowners come back if you stay top of mind. Automated annual market valuations and check-ins keep your brand present without manual effort." },
+      { icon: TrendingUp, title: "Stay in touch after the sale", body: "Automated annual valuations and check-ins help you stay in touch with landlords, investors and homeowners." },
     ],
     automations: [
       "Enquiry received → auto-acknowledgement + agent assigned within 5 mins",
@@ -535,14 +536,14 @@ const INDUSTRIES = [
       },
     ],
     metrics: [
-      { label: "Sample-to-order rate", value: "54%", gain: "+22 pts with 48-hr follow-up" },
-      { label: "Avg. account LTV", value: "$112k", gain: "tracked and visible" },
-      { label: "Stockist retention rate", value: "88%", gain: "+31 pts vs. unmanaged accounts" },
+      { label: "Sample-to-order rate", value: "54%" },
+      { label: "Avg. account LTV", value: "$112k" },
+      { label: "Stockist retention rate", value: "88%" },
     ],
     insights: [
-      { icon: RefreshCw, title: "Reorder timing is your biggest revenue lever", body: "Wholesale revenue is won or lost in the days around each reorder cycle. A system that flags accounts approaching their reorder window, before they go to a competitor, pays for itself in a single retained account." },
-      { icon: BarChart2, title: "Buyer behaviour predicts churn before it happens", body: "When a stockist who previously reordered every 4 weeks goes 6 weeks silent, something has changed. Automated flags give your team time to intervene before the account is lost." },
-      { icon: TrendingUp, title: "Trial orders are your most important data point", body: "How a stockist behaves with their first order tells you everything about their lifetime value. Tracking sell-through rate and reorder speed creates a scoring system that lets your team prioritise the right accounts." },
+      { icon: RefreshCw, title: "See which reorders are due", body: "Flag accounts that are close to their usual reorder date, so a rep can get in touch." },
+      { icon: BarChart2, title: "Notice when an account goes quiet", body: "If a stockist who usually reorders every 4 weeks hasn't ordered for 6, prompt your team to check in." },
+      { icon: TrendingUp, title: "Learn from trial orders", body: "Track how well each first order sells and how soon the stockist reorders, so your team can decide which accounts to focus on." },
     ],
     automations: [
       "New lead enquiry → sample request pack sent within 2 hours",
@@ -594,14 +595,14 @@ const INDUSTRIES = [
       },
     ],
     metrics: [
-      { label: "Tender win rate", value: "38%", gain: "+16 pts with faster response" },
-      { label: "Avg. quote turnaround", value: "4.1 days", gain: "−2.8 days with templates" },
-      { label: "Variation order tracking", value: "100%", gain: "vs. 0% on spreadsheets" },
+      { label: "Tender win rate", value: "38%" },
+      { label: "Avg. quote turnaround", value: "4.1 days" },
+      { label: "Variation order tracking", value: "100%" },
     ],
     insights: [
-      { icon: Clock, title: "Tender deadlines wait for no one", body: "A missed tender submission is 100% loss. A system that tracks every open tender, deadline, and required document, with automated reminders, eliminates the risk of losing work to admin failure rather than competition." },
-      { icon: Layers, title: "Site and project capacity limits what you can bid", body: "Before committing to a new project, you need visibility into what your teams are currently delivering. Linking your pipeline to active site capacity prevents over-bidding on work you can't resource." },
-      { icon: BarChart2, title: "Variation orders destroy margins when untracked", body: "Construction projects almost always scope-change. A system that captures, prices, and tracks every variation order in real time protects your margin and makes billing disputes nearly impossible." },
+      { icon: Clock, title: "Tender deadlines wait for no one", body: "Track each open tender, its deadline and the documents it needs, with automatic reminders." },
+      { icon: Layers, title: "Site and project capacity limits what you can bid", body: "Before you commit to a new project, see what your teams are already working on. That helps you avoid bidding for work you can't staff." },
+      { icon: BarChart2, title: "Track every variation order", body: "Record and price each change in scope, so you can see how it affects your margin and bill for it." },
     ],
     automations: [
       "Tender received → checklist assigned to estimator with deadline",
@@ -623,7 +624,7 @@ const INDUSTRIES = [
         name: "Enquiry",
         count: 46,
         leads: [
-          { company: "Deloitte SA", contact: "L&D Manager, Thabo N.", value: "$28k cohort", days: 1, heat: "hot", note: "60 staff: leadership development programme" },
+          { company: "Example Advisory", contact: "L&D Manager, Thabo N.", value: "$28k cohort", days: 1, heat: "hot", note: "60 staff: leadership development programme" },
           { company: "Private enquiry", contact: "Mrs Daniels (parent)", value: "$12k /yr", days: 3, heat: "warm", note: "Year 10 entry: requested prospectus" },
         ],
       },
@@ -631,7 +632,7 @@ const INDUSTRIES = [
         name: "Open Day / Consult",
         count: 22,
         leads: [
-          { company: "KPMG Africa", contact: "HR Director", value: "$54k contract", days: 2, heat: "hot", note: "Attended open session: follow-up call Thurs" },
+          { company: "Example Audit Firm", contact: "HR Director", value: "$54k contract", days: 2, heat: "hot", note: "Attended open session: follow-up call Thurs" },
           { company: "Private: family", contact: "The Peterson Family", value: "$12k /yr", days: 5, heat: "warm", note: "Visited campus: comparing 2 institutions" },
         ],
       },
@@ -639,7 +640,7 @@ const INDUSTRIES = [
         name: "Application Submitted",
         count: 14,
         leads: [
-          { company: "Standard Bank", contact: "People Lead, K. Adams", value: "$72k contract", days: 3, heat: "hot", note: "Application in: assessment pending" },
+          { company: "Example Bank", contact: "People Lead, K. Adams", value: "$72k contract", days: 3, heat: "hot", note: "Application in: assessment pending" },
           { company: "Student: bursary", contact: "Amara Osei", value: "$18k /yr", days: 6, heat: "warm", note: "Academic assessment complete" },
         ],
       },
@@ -647,20 +648,20 @@ const INDUSTRIES = [
         name: "Enrolled",
         count: 9,
         leads: [
-          { company: "MTN Group", contact: "L&D, 24 staff enrolled", value: "$96k /yr", days: 0, heat: "hot", note: "Enterprise deal: cohort 2 already requested" },
+          { company: "Example Telecom", contact: "L&D, 24 staff enrolled", value: "$96k /yr", days: 0, heat: "hot", note: "Enterprise deal: cohort 2 already requested" },
           { company: "Full-fee student", contact: "Jordan Baptiste", value: "$12k /yr", days: 2, heat: "warm", note: "Enrolled: orientation in 3 weeks" },
         ],
       },
     ],
     metrics: [
-      { label: "Enquiry-to-enrolment", value: "19%", gain: "+11 pts with automated nurture" },
-      { label: "Corporate deal avg. value", value: "$48k", gain: "visible and trackable for the first time" },
-      { label: "Open day show-up rate", value: "74%", gain: "+28 pts with reminder sequences" },
+      { label: "Enquiry-to-enrolment", value: "19%" },
+      { label: "Corporate deal avg. value", value: "$48k" },
+      { label: "Open day show-up rate", value: "74%" },
     ],
     insights: [
-      { icon: Clock, title: "Speed of response determines enrolment", body: "Prospective students who receive a personalised response within 1 hour of enquiring are 6× more likely to enrol than those who wait 24 hours. Automated acknowledgements and assigned counsellors fix this instantly." },
-      { icon: TrendingUp, title: "Corporate training is your highest-margin channel", body: "A single corporate training contract can be worth 20× an individual enrolment. A dedicated B2B pipeline, separate from your student pipeline, ensures these opportunities get the attention and responsiveness they require." },
-      { icon: BarChart2, title: "Intake season demand is predictable", body: "Enrolment enquiries follow clear seasonal patterns. A system with historical pipeline data lets you forecast intake numbers weeks in advance and resource your admissions team before the peak hits." },
+      { icon: Clock, title: "Reply to every enquiry", body: "Acknowledge each enquiry automatically and assign it to a counsellor." },
+      { icon: TrendingUp, title: "Give corporate training its own pipeline", body: "Track corporate deals separately from student enquiries, so each gets the right follow-up." },
+      { icon: BarChart2, title: "Plan ahead for intake", body: "Use past enquiries to help estimate demand and plan admissions staffing." },
     ],
     automations: [
       "Enquiry received → personalised info pack sent within 15 minutes",
@@ -679,23 +680,18 @@ const INDUSTRIES = [
     icon: "⚙️",
     tagline: "Beyond CRM: purpose-built tools for any workflow you can describe",
     isCustomApp: true,
-    metrics: [
-      { label: "Avg. build time", value: "30 days", gain: "vs. 6–18 months traditional dev" },
-      { label: "Apps in production", value: "15+", gain: "across 8 industries" },
-      { label: "Team adoption rate", value: "94%", gain: "vs. ~30% for off-the-shelf tools" },
-    ],
     insights: [
-      { icon: Code2, title: "Off-the-shelf tools are a compromise, not a solution", body: "Software built for everyone is optimised for no one. A custom app built around your exact workflow eliminates the workarounds, unused features, and frustration of bending your process to fit a product someone else designed." },
-      { icon: Zap, title: "30 days to live, not 6 months", body: "Traditional software development cycles kill momentum. We scope tightly, build to the exact requirements, and ship a working system in 30 days. You see real output in the first week, not after a quarterly review." },
-      { icon: ShieldCheck, title: "You own it completely, no licensing lock-in", body: "There are no ongoing licensing fees for the app itself. You own the code, configuration, and documentation. If you want to extend it, move platforms, or hand it to an internal team, nothing stops you." },
+      { icon: Code2, title: "Built around how you work", body: "Off-the-shelf software is made for many kinds of business. A custom app is built around your workflow, so you don't have to change how you work to fit the software." },
+      { icon: Zap, title: "A 30-day build", body: "The 30 days start once the agreement is signed and the deposit is paid. You review and approve the MVP plan along the way." },
+      { icon: ShieldCheck, title: "You own what we build", body: "Once the build is paid for, the system, the data and the documentation are yours. Our own reusable internal tools stay ours." },
     ],
     automations: [
-      "New requirement → scoped and estimated within 24 hours",
-      "Build kickoff → weekly progress update sent to stakeholder",
-      "Feature complete → review session automatically booked",
-      "Go-live → training session and full documentation delivered",
-      "Post-launch → 60-day check-in and optimisation review",
-      "Support request → triaged and resolved within 1 business day",
+      "Agreement signed and deposit paid → the 30 days start",
+      "MVP plan ready → you review and approve it",
+      "Build delivered → recorded training and full documentation",
+      `Build delivered → ${WARRANTY_DAYS}-day warranty on faults starts`,
+      "Build delivered → your monthly plan starts",
+      "Support request on a plan → first reply within your plan's reply time",
     ],
   },
 ];
@@ -824,7 +820,7 @@ const BENEFITS = [
   {
     icon: GitMerge,
     title: "Automate the follow-up",
-    body: "The most expensive thing in sales is forgetting to follow up. Sequences, reminders, and escalations run without anyone remembering to set them.",
+    body: "Sequences, reminders, and escalations run without anyone remembering to set them.",
     points: ["Time-based and behaviour-triggered sequences", "Escalation rules when leads go cold", "Team notifications so nothing needs manual chasing"],
   },
   {
@@ -849,7 +845,7 @@ const AI_DATA = {
   saas: {
     agents: [
       { icon: "⚡", name: "Trial Scoring Agent", desc: "Monitors feature usage, seat invitations, and company signals, then routes high-intent trials to sales within 2 minutes." },
-      { icon: "✍️", name: "Follow-up Writer", desc: "Generates personalised outreach based on trial activity and company profile. 3× better reply rates than static templates." },
+      { icon: "✍️", name: "Follow-up Writer", desc: "Generates personalised outreach based on trial activity and company profile." },
       { icon: "🔔", name: "Churn Early Warning", desc: "Detects usage drops before cancellation intent becomes visible. Triggers re-engagement sequences while accounts are still recoverable." },
     ],
     workflows: [
@@ -858,7 +854,7 @@ const AI_DATA = {
       "Proposal viewed → activity signal detected → personalised follow-up triggered",
       "30-day no activity → churn risk flagged → retention offer sent",
     ],
-    win: "SaaS businesses using AI lead scoring close 35% more trials without adding headcount. The agent handles the triage, your team handles the conversations.",
+    win: "The agent handles the triage, and your team handles the conversations.",
   },
   agency: {
     agents: [
@@ -872,13 +868,13 @@ const AI_DATA = {
       "Retainer 80% utilised → project manager alerted + scope conversation initiated",
       "Project completed → AI generates case study draft from delivery notes",
     ],
-    win: "Agencies with AI-assisted triage respond to new enquiries 4× faster and win 22% more proposals. Speed signals capability before the first call.",
+    win: "New enquiries are scored and assigned as they come in, so account managers can start with the best fit.",
   },
   professional: {
     agents: [
       { icon: "🔎", name: "Enquiry Triage Agent", desc: "Qualifies inbound enquiries by matter type, urgency, and referral source, then routes to the right partner or team within minutes." },
       { icon: "🤝", name: "Referral Intelligence Agent", desc: "Tracks every referral source, conversion outcome, and relationship health. Surfaces who to thank, who to nurture, and when." },
-      { icon: "📋", name: "Proposal Personaliser", desc: "Pulls relevant case precedents and prior matter data to generate tailored engagement letters faster than any template." },
+      { icon: "📋", name: "Proposal Personaliser", desc: "Pulls relevant case precedents and prior matter data to draft tailored engagement letters for a partner to review." },
     ],
     workflows: [
       "New referral logged → AI categorises matter + routes to right team → acknowledged within 1 hour",
@@ -886,12 +882,12 @@ const AI_DATA = {
       "Matter stalled 14 days → AI flags → internal review triggered",
       "Matter closed → AI prompts referral thank-you + review request",
     ],
-    win: "Professional services firms using AI referral tracking convert 31% more referrals. Knowing who to prioritise and when to follow up is everything.",
+    win: "Your team can see who referred each client, who to thank and when to follow up.",
   },
   recruitment: {
     agents: [
       { icon: "📄", name: "CV Screening Agent", desc: "Matches candidate profiles against role criteria, score-ranks shortlists, and flags red/green signals before a recruiter reads a word." },
-      { icon: "💬", name: "Candidate Prep Agent", desc: "Sends personalised interview prep emails based on job spec, company background, and stage. Candidates arrive better prepared and offers convert higher." },
+      { icon: "💬", name: "Candidate Prep Agent", desc: "Sends personalised interview prep emails based on job spec, company background, and stage." },
       { icon: "🎯", name: "Brief Matcher", desc: "When a new client brief arrives, instantly matches it against your active and passive candidate pool. First shortlist in minutes, not hours." },
     ],
     workflows: [
@@ -900,7 +896,7 @@ const AI_DATA = {
       "Offer stage → AI drafts offer summary + FAQ for candidate objections",
       "Placement made → AI schedules 30/60/90-day check-ins automatically",
     ],
-    win: "Recruitment firms with AI CV screening process 4× more candidates per consultant without quality loss. Volume becomes a competitive advantage, not a bottleneck.",
+    win: "Each CV is compared with the role first, and a recruiter decides who to shortlist.",
   },
   distribution: {
     agents: [
@@ -914,11 +910,11 @@ const AI_DATA = {
       "New product launched → AI generates targeted pitch list + personalised emails",
       "Large order placed → AI schedules post-delivery check-in automatically",
     ],
-    win: "Distributors using predictive reorder nudges see 29% higher reorder rates and 91% account retention. The AI knows the pattern before the customer does.",
+    win: "The system looks at past orders and reminds your team when a customer may be ready to reorder.",
   },
   financial: {
     agents: [
-      { icon: "📋", name: "KYC Chaser Agent", desc: "Monitors document submission status and sends smart, personalised chasers at the right intervals. Compliance rates go from 61% to 94%." },
+      { icon: "📋", name: "KYC Chaser Agent", desc: "Monitors document submission status and sends smart, personalised chasers at the right intervals." },
       { icon: "🔒", name: "Risk Scoring Agent", desc: "Analyses client portfolio, communication history, and behaviour signals to flag at-risk relationships before they escalate." },
       { icon: "📅", name: "Review Prep Agent", desc: "Generates client meeting briefs with portfolio summary, regulatory flags, and personalised talking points, so advisors walk in prepared." },
     ],
@@ -928,7 +924,7 @@ const AI_DATA = {
       "Referral received → AI scores priority + routes to right advisor within minutes",
       "Client portfolio drop → AI flags for proactive outreach before complaint",
     ],
-    win: "Financial services firms with AI-driven KYC collection cut onboarding time by 12 days and eliminate the compliance bottleneck that stalls every new relationship.",
+    win: "The agent follows up on missing documents, so your team doesn't have to send each reminder by hand.",
   },
   healthcare: {
     agents: [
@@ -942,7 +938,7 @@ const AI_DATA = {
       "Post-appointment → AI check-in at 48 hours → satisfaction captured automatically",
       "Patient due for recall → AI reminder sequence → rebooking confirmed",
     ],
-    win: "Healthcare practices with AI appointment management achieve 91% fill rates and recover thousands per week in lost appointment revenue, with zero extra admin.",
+    win: "When a patient cancels, the agent offers the slot to people on the waitlist.",
   },
   realestate: {
     agents: [
@@ -956,11 +952,11 @@ const AI_DATA = {
       "Post-viewing → AI follow-up at 4 hours, 24 hours, and 72 hours automatically",
       "Offer made → pipeline updated + vendor notification triggered instantly",
     ],
-    win: "Estate agencies using AI enquiry scoring respond to top-intent buyers in under 9 minutes, against a 4.3-hour industry average. Speed is the differentiator.",
+    win: "Enquiries are ranked before your agents start calling, so they know who to contact first.",
   },
   ecommerce: {
     agents: [
-      { icon: "📦", name: "Sample Converter Agent", desc: "Tracks every sample sent and launches a structured 48-hour follow-up sequence, which converts 54% of samples into first orders." },
+      { icon: "📦", name: "Sample Converter Agent", desc: "Tracks every sample sent and starts a 48-hour follow-up sequence." },
       { icon: "💰", name: "LTV Predictor", desc: "Analyses order history, frequency, and margin per account to predict future value, so your team focuses energy where it returns most." },
       { icon: "🔄", name: "Stockist Reactivator", desc: "Identifies accounts that have gone quiet and launches a targeted win-back campaign using their previous purchase patterns." },
     ],
@@ -970,7 +966,7 @@ const AI_DATA = {
       "New product range → AI generates targeted stockist pitch based on past orders",
       "Bulk order placed → post-delivery check-in + upsell triggered at 14 days",
     ],
-    win: "E-commerce brands with AI-driven sample follow-up convert 22% more samples into orders. The follow-up is faster, more personal, and never forgotten.",
+    win: "Every sample gets a follow-up, without anyone having to remember to send it.",
   },
   construction: {
     agents: [
@@ -984,7 +980,7 @@ const AI_DATA = {
       "Variation submitted → approval tracked → invoice triggered on sign-off",
       "Project milestone hit → client update generated + sent automatically",
     ],
-    win: "Construction businesses using AI tender scoring bid 38% more accurately and win 16% more contracts. Qualified leads only, no wasted estimator time.",
+    win: "Tenders are ranked for fit, and your estimators decide which to bid on.",
   },
   education: {
     agents: [
@@ -998,13 +994,13 @@ const AI_DATA = {
       "Open day confirmed → reminder sequence + pre-event info sent at right intervals",
       "Corporate contract expiring in 60 days → renewal conversation triggered",
     ],
-    win: "Education providers with AI-driven enquiry nurture convert 11% more enquiries into enrolments. The AI keeps every prospect warm until they're ready to commit.",
+    win: "Every enquiry gets a reply and planned follow-ups until the person decides.",
   },
   custom: {
     agents: [
       { icon: "⚙️", name: "Workflow Automation Agent", desc: "Handles repetitive routing, status updates, and notifications, so your team focuses on decisions, not data entry." },
       { icon: "🔄", name: "Data Sync Agent", desc: "Keeps data consistent across all connected platforms automatically, with no manual reconciliation and no duplicate records." },
-      { icon: "📊", name: "Adoption Monitor", desc: "Tracks feature usage across your team and surfaces the workflows being missed, which drives the ROI of every tool you've invested in." },
+      { icon: "📊", name: "Adoption Monitor", desc: "Tracks feature usage across your team and shows which workflows aren't being used." },
     ],
     workflows: [
       "Form submitted → AI classifies + routes to right team → SLA clock starts",
@@ -1012,7 +1008,7 @@ const AI_DATA = {
       "Team member not using a feature → targeted nudge + micro-training sent",
       "Milestone reached → stakeholder update generated + sent automatically",
     ],
-    win: "Custom apps built with AI agents from day one process routine decisions 10× faster. Your team makes fewer low-value decisions and more high-impact ones.",
+    win: "The agent handles routine routing and updates, and your team makes the decisions.",
   },
 };
 
@@ -1030,7 +1026,7 @@ function AIView({ industry }) {
         <div>
           <div className="text-xs font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-400 mb-1">AI Layer</div>
           <p className="text-sm leading-relaxed text-teal-900 dark:text-teal-300">
-            Every system we build includes an AI layer: agents, intelligent workflows, and automation that help your <strong>{industry.label}</strong> business operate faster and grow without adding headcount.
+            An example of where AI agents and automated workflows could help in <strong>{industry.label}</strong>. Connecting AI to the systems you already use is part of our Advanced option.
           </p>
         </div>
       </div>
@@ -1071,7 +1067,7 @@ function AIView({ industry }) {
       <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
         <div className="flex items-center gap-2 mb-3">
           <Sparkles className="h-4 w-4 text-teal-400" strokeWidth={2.5} />
-          <span className="text-xs font-semibold uppercase tracking-widest text-teal-400">AI Growth Insight</span>
+          <span className="text-xs font-semibold uppercase tracking-widest text-teal-400">How it could help</span>
         </div>
         <p className="text-sm leading-relaxed text-slate-300">{ai.win}</p>
         <motion.a whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} href="/calculator" className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-teal-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-teal-400">
@@ -1164,7 +1160,6 @@ function KanbanBoard({ industry }) {
           <div key={m.label} className="flex items-center gap-2 flex-none text-xs">
             <span className="text-slate-500 dark:text-slate-400">{m.label}</span>
             <span className="font-semibold text-slate-900 dark:text-white">{m.value}</span>
-            <span className="text-teal-600">{m.gain}</span>
           </div>
         ))}
       </div>
@@ -1233,7 +1228,6 @@ function TimelineView({ industry }) {
           <div key={m.label} className="flex items-center gap-2 flex-none text-xs">
             <span className="text-slate-500 dark:text-slate-400">{m.label}</span>
             <span className="font-semibold text-slate-900 dark:text-white">{m.value}</span>
-            <span className="text-teal-600">{m.gain}</span>
           </div>
         ))}
       </div>
@@ -1268,8 +1262,8 @@ function DashboardView({ industry }) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <KpiCard label="Total in Pipeline" value={totalCount} sub="active leads" />
         <KpiCard label="Hot Leads" value={hotLeads.length} sub={`${Math.round((hotLeads.length / allLeads.length) * 100)}% of pipeline`} accent />
-        <KpiCard label={industry.metrics[0].label} value={industry.metrics[0].value} sub={industry.metrics[0].gain} />
-        <KpiCard label={industry.metrics[1].label} value={industry.metrics[1].value} sub={industry.metrics[1].gain} />
+        <KpiCard label={industry.metrics[0].label} value={industry.metrics[0].value} sub="sample figure" />
+        <KpiCard label={industry.metrics[1].label} value={industry.metrics[1].value} sub="sample figure" />
       </div>
 
       {/* Funnel + top prospects */}
@@ -1336,7 +1330,6 @@ function DashboardView({ industry }) {
           <div key={m.label} className="flex items-center gap-2 flex-none text-xs">
             <span className="text-slate-500 dark:text-slate-400">{m.label}</span>
             <span className="font-semibold text-slate-900 dark:text-white">{m.value}</span>
-            <span className="text-teal-600">{m.gain}</span>
           </div>
         ))}
       </div>
@@ -1409,7 +1402,6 @@ function TableView({ industry }) {
           <div key={m.label} className="flex items-center gap-2 flex-none text-xs">
             <span className="text-slate-500 dark:text-slate-400">{m.label}</span>
             <span className="font-semibold text-slate-900 dark:text-white">{m.value}</span>
-            <span className="text-teal-600">{m.gain}</span>
           </div>
         ))}
       </div>
@@ -1582,6 +1574,15 @@ export default function CRMSimulator() {
           </div>
         )}
 
+        {/* Every example screen shows invented data. Say so, or it reads as results. */}
+        {(view === "ai" || !industry.isCustomApp) && (
+          <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
+            {view === "ai"
+              ? "Example only. These aren't client results, and response times depend on the system."
+              : "Sample data only. These aren't real clients or results."}
+          </p>
+        )}
+
         {/* Simulation area */}
         <AnimatePresence mode="wait">
           <motion.div
@@ -1611,7 +1612,7 @@ export default function CRMSimulator() {
         <motion.div {...reveal} className="mt-10 grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-4">
             <div className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-              {industry.isCustomApp ? "Why custom apps work" : `Why it works for ${industry.label}`}
+              {industry.isCustomApp ? "Why choose a custom app" : `How it could help: ${industry.label}`}
             </div>
             {industry.insights.map((ins, i) => (
               <motion.div
@@ -1706,8 +1707,8 @@ export default function CRMSimulator() {
                 "Connects to your existing tools via API",
                 "Works on mobile, tablet, and desktop",
                 "Dashboards your leadership can actually read",
-                "Built and live in 30 days, not 6 months",
-                "Full documentation, you fully own it on day one",
+                "Built in 30 days",
+                "Full documentation, and you own it once it's paid for",
               ].map((p) => (
                 <div key={p} className="flex items-start gap-2 text-sm text-slate-300">
                   <Check className="h-4 w-4 flex-none text-teal-400 mt-0.5" strokeWidth={2.5} />
