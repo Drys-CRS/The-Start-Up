@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     description:
       "Pick your industry and explore an interactive demo of the systems we build — pipeline, reporting, automation, and AI — before committing.",
     url: "/crm-demo",
-    images: [{ url: "/og-image.png", width: 851, height: 315, alt: "Live System Demo — The Start Up" }],
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Live System Demo — The Start Up" }],
   },
   twitter: {
     card: "summary_large_image",

@@ -14,7 +14,7 @@ export const CHECKLIST: { key: string; label: string; how: string }[] = [
   { key: "patches", label: "Security updates applied", how: "Known vulnerabilities in the software it depends on are fixed or written up." },
   { key: "data", label: "Data access rules checked", how: "Signed-out visitors can't read records. Clients can't read each other's." },
   { key: "backups", label: "Backups confirmed", how: "The latest backup finished and covers the data that matters." },
-  { key: "restore", label: "Backup restore tested", how: "Restore a copy somewhere separate. At least once a quarter; in other months, note the last date." },
+  { key: "restore", label: "Backup restore tested (at least once a quarter)", how: "Restore a copy somewhere separate. In months you don't, leave it unticked and note the date of the last test." },
   { key: "errors", label: "Errors and unusual activity reviewed", how: "Error logs and sign-in activity read. Anything unexplained followed up." },
   { key: "services", label: "Domains and connected services checked", how: "Domains, certificates, AI models and APIs. Nothing expired or about to be shut down." },
 ];

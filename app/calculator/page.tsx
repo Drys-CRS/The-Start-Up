@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     description:
       "How much revenue is your broken sales cycle leaking? Run the audit, then turn it straight into a fixed Build Plan — same page, no call.",
     url: "/calculator",
-    images: [{ url: "/og-image.png", width: 851, height: 315, alt: "Lead Leakage Calculator — The Start Up" }],
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Lead Leakage Calculator — The Start Up" }],
   },
   twitter: {
     card: "summary_large_image",

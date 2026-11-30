@@ -11,7 +11,15 @@ export function getFaqs() {
 const FAQ_LIST = (p: ReturnType<typeof priceFor>) => [
   {
     q: "Do I have to get on a call?",
-    a: "No. The audit runs itself, the scope and price are on this page, and you start by filling in the Build Plan questions and paying the deposit. If you would rather talk it through first, we will happily do that. Nothing here requires it.",
+    a: "No. You can book a Readiness Review or start a build online, and the prices are on this page. Only Advanced starts with a call, because we need to see your systems before we can scope the work.",
+  },
+  {
+    q: "We already have a tool. Can you make it safe?",
+    a: `Yes, that is the Production Readiness Review: ${usd(priceFor("review").total)}, paid upfront. In one week, starting once we have access, we review the tool's security and reliability. We also fix the critical findings we can fix in that week without rebuilding it. Anything bigger is in your report with a fixed price. It is not a penetration test, a certification or legal advice.`,
+  },
+  {
+    q: "Will this make us compliant?",
+    a: "No. We can lower your risk, and our reports can help with your own records, but we don't certify you or decide which rules apply to your firm. Your lawyer or compliance adviser should do that.",
   },
   {
     q: "What does \"shipped in 30 days\" actually mean?",

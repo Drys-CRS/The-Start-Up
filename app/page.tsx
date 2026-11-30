@@ -5,35 +5,25 @@ import { COMPANY } from "@/lib/company";
 import { PLANS, PLAN_MIN_MONTHS, WARRANTY_DAYS, priceFor, usd } from "@/lib/pricing";
 import { SITE_URL as siteUrl } from "@/lib/site";
 
+const title = "We Build, Secure and Run Business Systems";
+const description =
+  "We review and secure the tools you already use, build new ones in 30 days, and look after them every month. Fixed prices. For firms trusted with client records.";
+
 export const metadata: Metadata = {
-  title: "Business Systems & AI for Any Sector — Built in 30 Days",
-  description:
-    "We help businesses of every kind grow — through custom CRM systems, intelligent workflows, and AI built in 30 days. Fixed price. Free automated audit. No call required.",
-  keywords: [
-    "custom CRM system",
-    "business systems AI",
-    "workflow automation",
-    "platform-agnostic CRM setup",
-    "30-day app build",
-    "business growth AI",
-    "pipeline management",
-    "business process automation",
-    "AI agents for business",
-  ],
+  title,
+  description,
   openGraph: {
-    title: "Business Systems & AI for Any Sector — Built in 30 Days",
-    description:
-      "Custom systems, workflows, and AI for any business — built in 30 days, fixed price. Free audit reveals exactly what to build.",
+    title,
+    description,
     url: "/",
-    images: [{ url: "/og-image.png", width: 851, height: 315, alt: "The Start Up" }],
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "The Start Up" }],
   },
   twitter: {
     // Must be repeated: a page-level twitter block replaces the layout's, so
     // omitting card silently downgrades the preview to the small "summary" card.
     card: "summary_large_image",
-    title: "Business Systems & AI for Any Sector — Built in 30 Days",
-    description:
-      "Custom systems, workflows, and AI for any business — built in 30 days, fixed price. Free automated audit.",
+    title,
+    description,
   },
   alternates: {
     canonical: siteUrl,
@@ -42,6 +32,7 @@ export const metadata: Metadata = {
 
 function buildJsonLd() {
   const build = priceFor("promo");
+  const review = priceFor("review");
   return {
   "@context": "https://schema.org",
   "@graph": [
@@ -64,8 +55,7 @@ function buildJsonLd() {
         width: 1920,
         height: 1080,
       },
-      description:
-        "We help businesses of every kind grow through custom systems, intelligent workflows, and AI — built in 30 days for a fixed price, then kept secure and running on a monthly plan.",
+      description,
       contactPoint: {
         "@type": "ContactPoint",
         contactType: "sales",
@@ -75,21 +65,38 @@ function buildJsonLd() {
     {
       "@type": "Service",
       "@id": `${siteUrl}/#service`,
-      name: "30-Day Business System Build",
+      name: "Business systems: built, secured and run",
       provider: { "@id": `${siteUrl}/#organization` },
-      serviceType: "Custom Software Development",
-      areaServed: ["ZA", "US", "GB"],
-      description:
-        "A fully built CRM, custom app, or AI-backed workflow system delivered in 30 days with a fixed price and fixed scope. Includes team training, handover documentation and a warranty, and comes with a monthly plan from delivery.",
+      areaServed: "US",
+      description,
       offers: [
         {
           "@type": "Offer",
-          name: "30-Day Build",
+          name: review.name,
+          price: String(review.total),
+          priceCurrency: "USD",
+          url: `${siteUrl}/readiness-review`,
+          description: "A one-week security and reliability review of a tool you already have. We also fix the critical findings that can be fixed in that week.",
+        },
+        {
+          "@type": "Offer",
+          name: build.name,
           price: String(build.total),
           priceCurrency: "USD",
-          availability: "https://schema.org/InStock",
-          description: `One flat fee for a 30-day build with a ${WARRANTY_DAYS}-day warranty, paid in three stages: ${usd(build.deposit)} to start, ${usd(build.mvp)} on MVP plan approval, ${usd(build.balance)} on delivery. A monthly plan is required from delivery, from ${usd(PLANS.managed.monthlyUsd)} a month with a ${PLAN_MIN_MONTHS}-month minimum. Third-party tools are paid for at cost.`,
+          url: `${siteUrl}/#build`,
+          description: `One core workflow built in 30 days, with a ${WARRANTY_DAYS}-day warranty. Paid in three stages: ${usd(build.deposit)} to start, ${usd(build.mvp)} on MVP plan approval and ${usd(build.balance)} on delivery. A monthly plan is required from delivery, from ${usd(PLANS.managed.monthlyUsd)} a month with a ${PLAN_MIN_MONTHS}-month minimum.`,
         },
+        ...Object.values(PLANS).map(p => ({
+          "@type": "Offer",
+          name: `${p.name} plan`,
+          url: `${siteUrl}/managed-systems`,
+          priceSpecification: {
+            "@type": "UnitPriceSpecification",
+            price: String(p.monthlyUsd),
+            priceCurrency: "USD",
+            unitCode: "MON",
+          },
+        })),
       ],
     },
     {

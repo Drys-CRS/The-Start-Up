@@ -1,5 +1,6 @@
 import { MetadataRoute } from "next";
 import { SITE_URL as siteUrl } from "@/lib/site";
+import { VERTICALS } from "@/lib/verticals";
 
 // Stable dates — only update when content materially changes (avoids
 // triggering unnecessary recrawl on every deployment).
@@ -7,7 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
       url: siteUrl,
-      lastModified: "2026-06-29",
+      lastModified: "2026-11-30",
       changeFrequency: "weekly",
       priority: 1,
     },
@@ -23,6 +24,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.9,
     },
+    {
+      url: `${siteUrl}/managed-systems`,
+      lastModified: "2026-11-30",
+      changeFrequency: "monthly",
+      priority: 0.9,
+    },
+    ...VERTICALS.map(v => ({
+      url: `${siteUrl}/for/${v.slug}`,
+      lastModified: "2026-11-30",
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
     {
       url: `${siteUrl}/crm-demo`,
       lastModified: "2026-06-29",

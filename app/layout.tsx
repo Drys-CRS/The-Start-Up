@@ -9,23 +9,20 @@ import { SITE_URL as siteUrl } from "@/lib/site";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "The Start Up: Business Systems & AI, Shipped in 30 Days",
+    default: "The Start Up: We Build, Secure and Run Business Systems",
     template: "%s | The Start Up",
   },
   description:
-    "We help businesses of every kind grow through custom systems, intelligent workflows, and AI built in 30 days. Fixed price. Free automated audit. No call required to start.",
+      "We review and secure the tools you already use, build new ones in 30 days, and look after them every month. Fixed prices. For firms trusted with client records.",
   keywords: [
-    "custom CRM development",
-    "platform-agnostic implementation",
-    "business systems development",
-    "workflow automation",
-    "AI business tools",
-    "custom app development",
-    "30-day build",
-    "business process automation",
-    "pipeline management system",
-    "business growth systems",
-    "AI workflow automation",
+    "application security review",
+    "AI-built app security",
+    "no-code app security review",
+    "managed business software",
+    "custom software for insurance agencies",
+    "custom software for accounting firms",
+    "custom software for law firms",
+    "30-day software build",
   ],
   icons: {
     icon: "/logo-icon.png",
@@ -39,23 +36,23 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: siteUrl,
     siteName: "The Start Up",
-    title: "The Start Up: Business Systems & AI, Shipped in 30 Days",
+    title: "The Start Up: We Build, Secure and Run Business Systems",
     description:
-      "We help businesses of every kind grow through custom systems, intelligent workflows, and AI, built in 30 days, fixed price. No call required to start.",
+      "We review and secure the tools you already use, build new ones in 30 days, and look after them every month. Fixed prices. For firms trusted with client records.",
     images: [
       {
         url: "/og-image.png",
-        width: 851,
-        height: 315,
-        alt: "The Start Up: Business Systems & AI, Shipped in 30 Days",
+        width: 1200,
+        height: 630,
+        alt: "The Start Up: We Build, Secure and Run Business Systems",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "The Start Up: Business Systems & AI, Shipped in 30 Days",
+    title: "The Start Up: We Build, Secure and Run Business Systems",
     description:
-      "Custom systems, workflows, and AI for any business, built in 30 days, fixed price. Free automated audit. No call required.",
+      "We review and secure the tools you already use, build new ones in 30 days, and look after them every month. Fixed prices. For firms trusted with client records.",
     images: ["/og-image.png"],
   },
   robots: {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import WordMark from "@/components/WordMark";
+import SiteNav from "@/components/SiteNav";
 import ReviewIntakeForm from "@/components/ReviewIntakeForm";
 import { priceFor, usd } from "@/lib/pricing";
 import { SITE_URL } from "@/lib/site";
@@ -15,13 +15,13 @@ import { SITE_URL } from "@/lib/site";
 
 const PRICE = priceFor("review");
 const DESCRIPTION =
-  `A fixed-price security and reliability review of a tool you built or bought, with critical problems fixed. One week, ${usd(PRICE.total)}, no call required.`;
+  `A one-week, fixed-price security and reliability review of a tool you built or bought. We fix the critical problems we can within the week. ${usd(PRICE.total)}, no call required.`;
 
 export const metadata: Metadata = {
   title: "Production Readiness Review",
   description: DESCRIPTION,
   alternates: { canonical: `${SITE_URL}/readiness-review` },
-  openGraph: { title: "Production Readiness Review", description: DESCRIPTION, url: "/readiness-review" },
+  openGraph: { title: "Production Readiness Review", description: DESCRIPTION, url: "/readiness-review", images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "The Start Up" }] },
   twitter: { card: "summary_large_image", title: "Production Readiness Review", description: DESCRIPTION },
 };
 
@@ -91,21 +91,18 @@ export default function ReadinessReviewPage() {
   return (
     <div className="min-h-screen w-full bg-slate-50 font-sans text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <div className="px-5 py-10">
+      <SiteNav />
+      <div className="px-5 py-12">
         <main className="mx-auto max-w-3xl">
-          <Link href="/" aria-label="The Start Up home" className="inline-block">
-            <WordMark className="scale-75 origin-left" />
-          </Link>
-
-          <p className="mt-8 text-xs font-semibold uppercase tracking-wider text-teal-600 dark:text-teal-400">
+          <p className="text-sm font-semibold text-teal-600 dark:text-teal-400">
             {PRICE.name}
           </p>
-          <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+          <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
             Your tool works. Is it safe to run your firm on?
           </h1>
           <p className="mt-5 text-lg leading-relaxed text-slate-600 dark:text-slate-400">
             Tools built quickly, with AI or a no-code platform, often go live before anyone checks who can see the
-            data inside. We review yours, fix the critical problems, and tell you plainly what is left.
+            data inside. We review yours, fix the critical problems we can within a week, and tell you plainly what is left.
           </p>
           <p className="mt-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
             For insurance agencies, accounting and tax firms, law firms, and anyone else keeping client records in a
@@ -146,12 +143,18 @@ export default function ReadinessReviewPage() {
             ))}
           </ol>
 
+          <p className="mt-8 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            Afterwards, you can choose a{" "}
+            <Link href="/managed-systems" className="font-medium text-teal-700 underline dark:text-teal-400">monthly plan</Link>{" "}
+            and we'll look after the tool for you. It's optional.
+          </p>
+
           <H2>What it is not</H2>
           <ul className="mt-5 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             {LIMITS.map(l => <li key={l}>{l}</li>)}
           </ul>
 
-          <div id="request" className="scroll-mt-6">
+          <div id="request" className="scroll-mt-24">
             <H2>Book your review</H2>
             <div className="mt-6">
               <ReviewIntakeForm />

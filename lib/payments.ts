@@ -79,7 +79,7 @@ export async function createCheckoutUrl(
   const pct = Math.round((milestone.amount / price.total) * 100);
   const description =
     paymentType === "full"
-      ? "One-week security and reliability review, with critical findings fixed."
+      ? "One-week security and reliability review. Includes fixes for the critical findings we can fix in that week without rebuilding the tool."
       : `${price.name} package, ${usd(price.total)} total. This payment is ${pct}% (${milestone.note.toLowerCase()}).`;
 
   const session = await stripe.checkout.sessions.create({

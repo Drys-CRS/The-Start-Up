@@ -1655,7 +1655,7 @@ export default function CRMSimulator() {
 
         {/* Generic benefits */}
         <motion.div {...reveal} className="mt-16">
-          <div className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Works for any business</div>
+          <div className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Adapts to how you work</div>
           <h2 className="text-2xl font-semibold tracking-tight mb-7">
             Three things every system we build does, regardless of industry
           </h2>
